@@ -1,0 +1,28 @@
+{% comment %}
+Barra de navegación del cajero (rediseño oscuro). El cajero solo puede entrar a /api/caja/
+(CajeroSoloCajaMiddleware), así que acá solo van enlaces de ese módulo.
+Marca el enlace de la página actual con ``nav_item`` (context processor ``navegacion``).
+{% endcomment %}
+<nav class="navbar navbar-expand-lg bg-body-tertiary border-bottom">
+    <div class="container-fluid">
+        <a class="navbar-brand fw-bold" href="{% url 'mi_caja' %}"><i class="bi bi-currency-exchange text-primary me-2"></i>GlobalExchange</a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menuCajero"
+                aria-controls="menuCajero" aria-expanded="false" aria-label="Abrir menú">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="menuCajero">
+            <ul class="navbar-nav me-auto">
+                <li class="nav-item"><a class="nav-link {% if nav_item == 'mi_caja' %}active{% endif %}" {% if nav_item == 'mi_caja' %}aria-current="page"{% endif %} href="{% url 'mi_caja' %}">Mi Caja</a></li>
+                <li class="nav-item"><a class="nav-link {% if nav_item == 'mostrador' %}active{% endif %}" {% if nav_item == 'mostrador' %}aria-current="page"{% endif %} href="{% url 'mostrador' %}">Atender cliente</a></li>
+            </ul>
+            <div class="d-flex align-items-center gap-2 py-2 py-lg-0">
+                <span class="me-lg-2">Bienvenido, <strong>{{ request.user.username }}</strong></span>
+                {# Logout OIDC: cierra la sesión de Django y la de Keycloak (POST, requerido por mozilla-django-oidc). #}
+                <form method="post" action="{% url 'oidc_logout' %}" class="m-0">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline-danger btn-sm">Cerrar Sesión</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</nav>

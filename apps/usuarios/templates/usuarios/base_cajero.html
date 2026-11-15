@@ -1,0 +1,7 @@
+{% extends 'usuarios/base_portal.html' %}
+{% comment %}
+Layout de las pantallas del cajero: su propia barra (solo enlaces de /api/caja/, ver
+CajeroSoloCajaMiddleware) y los avisos de stock de billetes en tiempo real (RF107) arriba.
+{% endcomment %}
+{% block navbar %}{% include 'usuarios/_navbar_cajero.html' %}{% endblock %}
+{% block avisos %}{% include 'usuarios/_notificaciones_tiempo_real.html' %}{% endblock %}

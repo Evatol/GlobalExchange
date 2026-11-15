@@ -1,0 +1,98 @@
+{% comment %}
+Barra de navegación del portal (administrador, analista y usuario final). Se incluye desde
+base_portal.html, así que está en todas las pantallas del portal.
+Usa las variables del context processor ``navegacion``: es_administrador, puede_gestionar_divisas,
+nav_url (pantalla actual), nav_seccion (desplegable que la contiene) y nav_item (enlace que la
+representa). El selector de cliente solo aparece si la vista pasa ``mis_clientes`` (el menú principal).
+{% endcomment %}
+<nav class="navbar navbar-expand-lg bg-body-tertiary border-bottom">
+    <div class="container-fluid">
+        <a class="navbar-brand fw-bold" href="{% url 'menu_principal' %}"><i class="bi bi-currency-exchange text-primary me-2"></i>GlobalExchange</a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menuNavbar"
+                aria-controls="menuNavbar" aria-expanded="false" aria-label="Abrir menú">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <div class="collapse navbar-collapse" id="menuNavbar">
+            <ul class="navbar-nav me-auto">
+                <li class="nav-item">
+                    <a class="nav-link {% if nav_url == 'menu_principal' %}active{% endif %}" {% if nav_url == 'menu_principal' %}aria-current="page"{% endif %} href="{% url 'menu_principal' %}">Inicio</a>
+                </li>
+
+                {# Operaciones (todos) #}
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle {% if nav_seccion == 'operaciones' %}active{% endif %}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Operaciones</a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item {% if nav_item == 'operar_divisa' %}active{% endif %}" href="{% url 'operar_divisa' %}"><i class="bi bi-arrow-left-right me-2"></i>Operar Divisas</a></li>
+                        <li><a class="dropdown-item {% if nav_item == 'historial_transacciones' %}active{% endif %}" href="{% url 'historial_transacciones' %}"><i class="bi bi-clock-history me-2"></i>Historial</a></li>
+                        <li><a class="dropdown-item {% if nav_item == 'lista_facturas' %}active{% endif %}" href="{% url 'lista_facturas' %}"><i class="bi bi-receipt me-2"></i>Facturas</a></li>
+                        <li><a class="dropdown-item {% if nav_item == 'gestion_medios_pago' %}active{% endif %}" href="{% url 'gestion_medios_pago' %}"><i class="bi bi-credit-card me-2"></i>Mis Medios de Pago</a></li>
+                    </ul>
+                </li>
+
+                {# Divisas: la consulta es para todos, la gestión solo para administrador y analista #}
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle {% if nav_seccion == 'divisas' %}active{% endif %}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Divisas</a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item {% if nav_item == 'pantalla-publica' %}active{% endif %}" href="{% url 'pantalla-publica' %}"><i class="bi bi-globe2 me-2"></i>Cotizaciones del día</a></li>
+                        {% if puede_gestionar_divisas %}
+                        <li><a class="dropdown-item {% if nav_item == 'gestion_cotizaciones' %}active{% endif %}" href="{% url 'gestion_cotizaciones' %}"><i class="bi bi-graph-up-arrow me-2"></i>CRUD de Cotizaciones</a></li>
+                        <li><a class="dropdown-item {% if nav_item == 'gestion_monedas' %}active{% endif %}" href="{% url 'gestion_monedas' %}"><i class="bi bi-coin me-2"></i>CRUD de Monedas</a></li>
+                        {% endif %}
+                    </ul>
+                </li>
+
+                {# Gestión: clientes y banco (administrador y analista); caja y configuración (solo administrador) #}
+                {% if puede_gestionar_divisas or es_administrador %}
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle {% if nav_seccion == 'gestion' %}active{% endif %}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Gestión</a>
+                    <ul class="dropdown-menu">
+                        {% if puede_gestionar_divisas %}
+                        <li><h6 class="dropdown-header">Clientes y banco</h6></li>
+                        <li><a class="dropdown-item {% if nav_item == 'gestion_clientes' %}active{% endif %}" href="{% url 'gestion_clientes' %}"><i class="bi bi-people me-2"></i>Clientes</a></li>
+                        <li><a class="dropdown-item {% if nav_item == 'gestion_cuentas_banco' %}active{% endif %}" href="{% url 'gestion_cuentas_banco' %}"><i class="bi bi-bank me-2"></i>Banco</a></li>
+                        {% endif %}
+                        {% if es_administrador %}
+                        {% if puede_gestionar_divisas %}<li><hr class="dropdown-divider"></li>{% endif %}
+                        <li><h6 class="dropdown-header">Caja y sucursales</h6></li>
+                        <li><a class="dropdown-item {% if nav_item == 'gestion_sucursales' %}active{% endif %}" href="{% url 'gestion_sucursales' %}"><i class="bi bi-building me-2"></i>Sucursales</a></li>
+                        <li><a class="dropdown-item {% if nav_item == 'gestion_cajas' %}active{% endif %}" href="{% url 'gestion_cajas' %}"><i class="bi bi-safe me-2"></i>Cajas</a></li>
+                        <li><a class="dropdown-item {% if nav_item == 'gestion_terminales' %}active{% endif %}" href="{% url 'gestion_terminales' %}"><i class="bi bi-display me-2"></i>Terminales</a></li>
+                        <li><a class="dropdown-item {% if nav_item == 'gestion_denominaciones' %}active{% endif %}" href="{% url 'gestion_denominaciones' %}"><i class="bi bi-cash me-2"></i>Denominaciones</a></li>
+                        <li><a class="dropdown-item {% if nav_item == 'gestion_limites_stock' %}active{% endif %}" href="{% url 'gestion_limites_stock' %}"><i class="bi bi-box-seam me-2"></i>Límites de Stock</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><h6 class="dropdown-header">Configuración</h6></li>
+                        <li><a class="dropdown-item {% if nav_item == 'gestion_metodos_pago' %}active{% endif %}" href="{% url 'gestion_metodos_pago' %}"><i class="bi bi-wallet2 me-2"></i>Métodos de Pago</a></li>
+                        <li><a class="dropdown-item {% if nav_item == 'gestion_roles' %}active{% endif %}" href="{% url 'gestion_roles' %}"><i class="bi bi-shield-lock me-2"></i>Administración de Roles</a></li>
+                        {% endif %}
+                    </ul>
+                </li>
+                {% endif %}
+            </ul>
+
+            {# Lado derecho: selector de cliente activo (RF43), usuario, perfil y cierre de sesión #}
+            <div class="d-flex flex-wrap align-items-center gap-2 py-2 py-lg-0">
+                {% if mis_clientes %}
+                {# El campo se llama "cliente": es el que lee seleccionar_cliente_view. #}
+                <form method="post" action="{% url 'seleccionar_cliente' %}" class="d-flex align-items-center gap-2 m-0">
+                    {% csrf_token %}
+                    <label for="selector-cliente" class="text-body-secondary small mb-0">Cliente:</label>
+                    <select id="selector-cliente" name="cliente" class="form-select form-select-sm" onchange="this.form.submit()">
+                        {% for c in mis_clientes %}
+                        <option value="{{ c.id }}" {% if cliente_activo and c.id == cliente_activo.id %}selected{% endif %}>{{ c.nombre }}</option>
+                        {% endfor %}
+                    </select>
+                    <noscript><button type="submit" class="btn btn-sm btn-outline-secondary">Cambiar</button></noscript>
+                </form>
+                {% endif %}
+                <span class="mx-lg-2">Bienvenido, <strong>{{ request.user.username }}</strong></span>
+                <a href="{% url 'mi_perfil' %}" class="btn btn-sm {% if nav_url == 'mi_perfil' %}btn-secondary{% else %}btn-outline-secondary{% endif %}">Mi Perfil</a>
+                {# Logout OIDC: cierra la sesión de Django y la sesión SSO de Keycloak (POST, requerido por mozilla-django-oidc). #}
+                <form method="post" action="{% url 'oidc_logout' %}" class="m-0">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline-danger btn-sm">Cerrar Sesión</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</nav>

@@ -4,8 +4,8 @@
 <div class="row justify-content-center">
     <div class="col-md-8 col-lg-6">
         <div class="text-center mb-4">
-            <h2>Operar en efectivo</h2>
-            <p class="text-muted mb-0">
+            <h1 class="h3 mb-1">Operar en efectivo</h1>
+            <p class="text-body-secondary mb-0">
                 Operás como <strong>{{ cliente.nombre }}</strong>
                 {% if varios_clientes %}· <a href="{% url 'terminal_cliente' terminal.pk %}">cambiar cliente</a>{% endif %}
             </p>
@@ -22,7 +22,7 @@
             </div>
         {% endif %}
 
-        <div class="card shadow-sm border-0 mb-4">
+        <div class="card bg-body-tertiary mb-4">
             <div class="card-body">
                 <form method="post">
                     {% csrf_token %}
@@ -65,7 +65,7 @@
 
         {% if vista_previa %}
         {% with t=vista_previa.transaccion b=vista_previa.billetes %}
-        <div class="card shadow-sm border-0">
+        <div class="card bg-body-tertiary">
             <div class="card-body">
                 <h5 class="card-title mb-3">Resumen de tu operación</h5>
                 <table class="table table-sm mb-3">
@@ -74,12 +74,12 @@
                     <tr><th>Tasa de {{ t.moneda.codigo }}</th><td class="text-end">{{ t.tasa_cambio|floatformat:"2g" }} Gs</td></tr>
                     <tr><th>Tasa de {{ t.moneda_destino.codigo }}</th><td class="text-end">{{ t.tasa_cambio_destino|floatformat:"2g" }} Gs</td></tr>
                     <tr><th>Comisión ({{ t.comision_porcentaje|floatformat:"2" }}%)</th><td class="text-end">{{ t.monto_comision|floatformat:"0g" }} Gs</td></tr>
-                    <tr class="table-light"><th>Recibís</th><td class="text-end fs-5"><strong>{{ t.cantidad_destino|floatformat:"2g" }} {{ t.moneda_destino.codigo }}</strong></td></tr>
+                    <tr class="table-active"><th>Recibís</th><td class="text-end fs-5"><strong>{{ t.cantidad_destino|floatformat:"2g" }} {{ t.moneda_destino.codigo }}</strong></td></tr>
                     {% else %}
                     <tr><th>{% if t.tipo == 'COMPRA' %}Comprás{% else %}Vendés{% endif %}</th><td class="text-end">{{ t.cantidad|floatformat:"2g" }} {{ t.moneda.codigo }}</td></tr>
                     <tr><th>Tasa</th><td class="text-end">{{ t.tasa_cambio|floatformat:"2g" }} Gs</td></tr>
                     <tr><th>Comisión ({{ t.comision_porcentaje|floatformat:"2" }}%)</th><td class="text-end">{{ t.monto_comision|floatformat:"0g" }} Gs</td></tr>
-                    <tr class="table-light"><th>{% if t.tipo == 'COMPRA' %}Total a pagar{% else %}Total a recibir{% endif %}</th><td class="text-end fs-5"><strong>{{ t.monto_total|floatformat:"0g" }} Gs</strong></td></tr>
+                    <tr class="table-active"><th>{% if t.tipo == 'COMPRA' %}Total a pagar{% else %}Total a recibir{% endif %}</th><td class="text-end fs-5"><strong>{{ t.monto_total|floatformat:"0g" }} Gs</strong></td></tr>
                     {% endif %}
                 </table>
 

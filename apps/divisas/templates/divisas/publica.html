@@ -1,62 +1,48 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Global Exchange - Cotizaciones y Simulador</title>
-    <!-- Bootstrap 5 CSS (Licencia Libre MIT) -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-</head>
-<body class="bg-light">
+{% extends 'usuarios/base_portal.html' %}
+{% block titulo %}Cotizaciones y Simulador{% endblock %}
 
-    <!-- Misma barra de navegación que el panel principal (menu_principal.html),
-         para mantener un estilo único en todo el sitio. -->
-    <nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow-sm">
-        <div class="container-fluid">
-            <a class="navbar-brand fw-bold" href="{% url 'pantalla-publica' %}">GlobalExchange</a>
+{# Pantalla pública: se ve sin iniciar sesión, así que no lleva la barra del portal sino una propia, con el mismo estilo. #}
+{% block navbar %}
+<nav class="navbar bg-body-tertiary border-bottom">
+    <div class="container-fluid">
+        <a class="navbar-brand fw-bold" href="{% url 'pantalla-publica' %}"><i class="bi bi-currency-exchange text-primary me-2"></i>GlobalExchange</a>
 
-            <div class="d-flex align-items-center text-white">
-                {% if request.user.is_authenticated %}
-                    <span class="me-3">Bienvenido, <strong>{{ request.user.username }}</strong></span>
-                    <a href="{% url 'menu_principal' %}" class="btn btn-outline-light btn-sm me-2">Ir al Portal</a>
-                    {% if request.user.is_staff or request.user.is_superuser %}
-                        <a href="/admin/" class="btn btn-outline-light btn-sm me-2">Panel Admin</a>
-                    {% endif %}
-                    {# Logout OIDC: cierra la sesión de Django y la sesión SSO de Keycloak. #}
-                    <form action="{% url 'oidc_logout' %}" method="POST" class="d-inline m-0">
-                        {% csrf_token %}
-                        <button type="submit" class="btn btn-outline-danger btn-sm">Cerrar Sesión</button>
-                    </form>
-                {% else %}
-                    {# Login OIDC (Keycloak): next lleva al portal (menu_principal) tras autenticarse. #}
-                    <a href="{% url 'oidc_authentication_init' %}?next={% url 'menu_principal' %}" class="btn btn-outline-light btn-sm">Ingresar al Portal</a>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            {% if request.user.is_authenticated %}
+                <span class="me-lg-2">Bienvenido, <strong>{{ request.user.username }}</strong></span>
+                <a href="{% url 'menu_principal' %}" class="btn btn-outline-secondary btn-sm">Ir al Portal</a>
+                {% if request.user.is_staff or request.user.is_superuser %}
+                    <a href="/admin/" class="btn btn-outline-secondary btn-sm">Panel Admin</a>
                 {% endif %}
-            </div>
-        </div>
-    </nav>
-
-    <div class="container my-5">
-        <div class="row">
-            <div class="col-md-12 text-center mb-4">
-                <h2>Cotizaciones del Día</h2>
-                <p class="text-muted">Tasas de cambio vigentes y calculadora de conversión.</p>
-            </div>
-        </div>
-
-        <div class="row g-4">
-            <!-- Tabla de Tasas -->
-            <div class="col-md-7">
-                {% include 'divisas/_cambio_del_dia.html' with alto_completo=True %}
-            </div>
-
-            <!-- Simulador / Calculadora -->
-            <div class="col-md-5">
-                {% include 'divisas/_calculadora.html' %}
-            </div>
+                {# Logout OIDC: cierra la sesión de Django y la sesión SSO de Keycloak. #}
+                <form action="{% url 'oidc_logout' %}" method="POST" class="d-inline m-0">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline-danger btn-sm">Cerrar Sesión</button>
+                </form>
+            {% else %}
+                {# Login OIDC (Keycloak): next lleva al portal (menu_principal) tras autenticarse. #}
+                <a href="{% url 'oidc_authentication_init' %}?next={% url 'menu_principal' %}" class="btn btn-primary btn-sm"><i class="bi bi-box-arrow-in-right me-1"></i>Ingresar al Portal</a>
+            {% endif %}
         </div>
     </div>
+</nav>
+{% endblock %}
 
-    <!-- Bootstrap 5 JS Bundle -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-</body>
-</html>
+{% block contenido %}
+<div class="mb-4">
+    <h1 class="h3 mb-1">Cotizaciones del Día</h1>
+    <p class="text-body-secondary mb-0">Tasas de cambio vigentes y calculadora de conversión.</p>
+</div>
+
+<div class="row g-4">
+    {# Tabla de tasas #}
+    <div class="col-md-7">
+        {% include 'divisas/_cambio_del_dia.html' with alto_completo=True %}
+    </div>
+
+    {# Simulador / calculadora #}
+    <div class="col-md-5">
+        {% include 'divisas/_calculadora.html' %}
+    </div>
+</div>
+{% endblock %}

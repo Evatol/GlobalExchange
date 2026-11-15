@@ -2,8 +2,8 @@
 
 {% block contenido %}
 <div class="text-center mb-4">
-    <h2>Bienvenido a {{ terminal.nombre }}</h2>
-    <p class="text-muted mb-0">Cotizaciones del día y calculadora. Para operar, identificate.</p>
+    <h1 class="h3 mb-1">Bienvenido a {{ terminal.nombre }}</h1>
+    <p class="text-body-secondary mb-0">Cotizaciones del día y calculadora. Para operar, identificate.</p>
 </div>
 
 <div class="row g-4">
@@ -13,11 +13,12 @@
     </div>
     <div class="col-lg-5">
         {% include 'divisas/_calculadora.html' %}
-        <p class="text-muted small text-center mt-2 mb-0">La calculadora solo simula: no registra una compra ni una venta.</p>
     </div>
 </div>
 
-<div class="card shadow-sm border-0 mt-4">
+<p class="text-body-secondary small text-center mt-3 mb-0">La calculadora solo simula: no registra una compra ni una venta.</p>
+
+<div class="card bg-body-tertiary mt-3">
     <div class="card-body text-center p-4">
         {% if identificado %}
             <p class="mb-3">Tenés una sesión abierta en esta terminal.</p>

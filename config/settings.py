@@ -112,6 +112,8 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                # Roles y enlace activo para la barra de navegación de todas las pantallas.
+                'apps.usuarios.context_processors.navegacion',
             ],
         },
     },

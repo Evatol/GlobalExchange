@@ -1,172 +1,237 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>GlobalExchange - Mi Caja</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-</head>
-<body class="bg-light">
+{% extends 'usuarios/base_cajero.html' %}
+{% block titulo %}Mi Caja{% endblock %}
 
-    <nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow-sm">
-        <div class="container-fluid">
-            <a class="navbar-brand fw-bold" href="{% url 'menu_principal' %}">GlobalExchange</a>
-            <div class="d-flex align-items-center text-white">
-                <span class="me-3">Bienvenido, <strong>{{ usuario.username }}</strong></span>
-                <a href="{% url 'menu_principal' %}" class="btn btn-outline-light btn-sm">Volver al Portal</a>
-            </div>
-        </div>
-    </nav>
+{% block contenido %}
 
-    {% include 'usuarios/_notificaciones_tiempo_real.html' %}
-
-
-    <div class="container my-5">
-        <div class="row">
-            <div class="col-md-12 text-center mb-4">
-                <h2>Mi Caja</h2>
-                {% if caja %}
-                    <p class="text-muted">Caja #{{ caja.id }} · Sucursal {{ caja.sucursal.nombre }}</p>
-                {% endif %}
-            </div>
-        </div>
-
-        {% for m in messages %}
-            <div class="alert {% if m.tags == 'error' %}alert-danger{% else %}alert-success{% endif %}">{{ m }}</div>
-        {% endfor %}
-        {% if error %}
-            <div class="alert alert-danger">{{ error }}</div>
+{# 1. Encabezado: qué caja es + acciones a la derecha #}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+    <div>
+        <h1 class="h3 mb-1">Mi Caja</h1>
+        {% if caja %}
+            <p class="text-body-secondary mb-0">Caja #{{ caja.id }} · Sucursal {{ caja.sucursal.nombre }}</p>
         {% endif %}
+    </div>
+    {% if caja %}
+    <div class="d-flex gap-2">
+        <a href="{% url 'mostrador' %}" class="btn btn-primary"><i class="bi bi-person-check me-1"></i>Atender cliente</a>
+        <a href="{% url 'caja_cerrar' %}" class="btn btn-outline-danger"><i class="bi bi-lock me-1"></i>Cerrar caja</a>
+    </div>
+    {% endif %}
+</div>
 
-        {% if not caja %}
-            <div class="alert alert-info text-center">No tenés una caja abierta. Pedile al administrador que abra tu caja.</div>
-            {% if ultimo_cierre %}
-            <div class="card shadow-sm border-0 mb-4">
-                <div class="card-body">
-                    <h5 class="card-title mb-3">Tu último cierre</h5>
-                    {% include 'caja/_cierres.html' with cierres=ultimo_cierre_lista %}
-                </div>
-            </div>
-            {% endif %}
-        {% else %}
-            <div class="d-flex gap-2 justify-content-center mb-4">
-                <a href="{% url 'mostrador' %}" class="btn btn-primary">Atender cliente</a>
-                <a href="{% url 'caja_cerrar' %}" class="btn btn-outline-danger">Cerrar caja</a>
-            </div>
+{% for m in messages %}
+    <div class="alert {% if m.tags == 'error' %}alert-danger{% else %}alert-success{% endif %}">{{ m }}</div>
+{% endfor %}
+{% if error %}
+    <div class="alert alert-danger">{{ error }}</div>
+{% endif %}
 
-            {% include 'caja/_alertas_stock.html' with alertas=balance.alertas %}
+{% if not caja %}
+    <div class="alert alert-info text-center">No tenés una caja abierta. Pedile al administrador que abra tu caja.</div>
+    {% if ultimo_cierre %}
+    <h2 class="titulo-seccion text-uppercase text-body-secondary fw-semibold mb-3 mt-4">Tu último cierre</h2>
+    <div class="card bg-body-tertiary mb-5">
+        <div class="card-body">
+            {% include 'caja/_cierres.html' with cierres=ultimo_cierre_lista %}
+        </div>
+    </div>
+    {% endif %}
+{% else %}
 
-            <div class="card shadow-sm border-0 mb-4">
-                <div class="card-body">
-                    <h5 class="card-title mb-3">Balance de hoy</h5>
-                    {% include 'caja/_balance.html' %}
-                </div>
-            </div>
+    {% include 'caja/_alertas_stock.html' with alertas=balance.alertas %}
 
-            <div class="card shadow-sm border-0 mb-4">
-                <div class="card-body">
-                    <h5 class="card-title mb-3">Últimos movimientos de billetes</h5>
-                    {% include 'caja/_movimientos.html' %}
-                </div>
-            </div>
-
-            <div class="card shadow-sm border-0 mb-4">
-                <div class="card-body">
-                    <h5 class="card-title mb-3">Últimas operaciones</h5>
-                    {% include 'caja/_operaciones.html' %}
-                </div>
-            </div>
-            {% for g in monedas %}
-            <div class="card shadow-sm border-0 mb-4">
-                <div class="card-body">
-                    <h5 class="card-title mb-3">{{ g.moneda }}</h5>
-                    <form method="post">
-                        {% csrf_token %}
-                        <input type="hidden" name="moneda" value="{{ g.moneda_id }}">
-                        <div class="table-responsive">
-                            <table class="table align-middle mb-3">
-                                <thead>
-                                    <tr class="text-muted">
-                                        <th>Denominación</th>
-                                        <th>En sistema</th>
-                                        <th>Subtotal</th>
-                                        <th style="width: 160px;">Contado</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {% for d in g.denominaciones %}
-                                    <tr>
-                                        <td>{{ d.denominacion|floatformat:"-2" }}</td>
-                                        <td>{{ d.cantidad }}</td>
-                                        <td>{{ d.subtotal|floatformat:"-2" }}</td>
-                                        <td>
-                                            <input type="number" name="contado_{{ d.billete_id }}" class="form-control form-control-sm" min="0" step="1" placeholder="0">
-                                        </td>
-                                    </tr>
-                                    {% endfor %}
-                                </tbody>
-                                <tfoot>
-                                    <tr>
-                                        <th colspan="2">Total en sistema</th>
-                                        <th>{{ g.total|floatformat:"-2" }}</th>
-                                        <th></th>
-                                    </tr>
-                                </tfoot>
-                            </table>
-                        </div>
-                        <div class="d-flex align-items-center justify-content-between">
-                            <span class="text-muted small">Lo que dejes vacío cuenta como 0 billetes.</span>
-                            <button type="submit" class="btn btn-primary">Registrar arqueo de {{ g.moneda }}</button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-            {% empty %}
-                <div class="alert alert-info text-center">El administrador todavía no cargó denominaciones de billetes.</div>
-            {% endfor %}
-        {% endif %}
-
-        <div class="card shadow-sm border-0">
-            <div class="card-body">
-                <h5 class="card-title mb-3">Últimos arqueos</h5>
-                <div class="table-responsive">
-                    <table class="table align-middle mb-0">
-                        <thead>
-                            <tr class="text-muted">
-                                <th>Fecha</th>
-                                <th>Moneda</th>
-                                <th>Esperado</th>
-                                <th>Contado</th>
-                                <th>Diferencia</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for a in arqueos %}
-                            <tr>
-                                <td>{{ a.fecha_hora|date:"d/m/Y H:i" }}</td>
-                                <td>{{ a.moneda.codigo }}</td>
-                                <td>{{ a.total_esperado|floatformat:"-2" }}</td>
-                                <td>{{ a.total_contado|floatformat:"-2" }}</td>
-                                <td>
-                                    {% if a.diferencia == 0 %}
-                                        <span class="badge bg-success">sin diferencia</span>
-                                    {% else %}
-                                        <span class="badge bg-danger">{{ a.diferencia|floatformat:"-2" }}</span>
-                                    {% endif %}
-                                </td>
-                            </tr>
-                            {% empty %}
-                            <tr>
-                                <td colspan="5" class="text-center text-muted">Todavía no hiciste arqueos.</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+    {# 2. Resumen rápido #}
+    <div class="row g-3 mb-5">
+        <div class="col-md-4">
+            <div class="card bg-body-tertiary h-100"><div class="card-body">
+                <div class="small text-body-secondary">Estado</div>
+                <div class="fs-5 fw-semibold"><i class="bi bi-circle-fill text-success small me-2"></i>Abierta</div>
+            </div></div>
+        </div>
+        <div class="col-md-4">
+            <div class="card bg-body-tertiary h-100"><div class="card-body">
+                <div class="small text-body-secondary">Operaciones en esta sesión</div>
+                <div class="fs-5 fw-semibold">{{ balance.operaciones }}</div>
+            </div></div>
+        </div>
+        <div class="col-md-4">
+            <div class="card bg-body-tertiary h-100"><div class="card-body">
+                <div class="small text-body-secondary">Monedas en caja</div>
+                <div class="fs-5 fw-semibold">{{ balance.monedas|length }}</div>
+            </div></div>
         </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-</body>
-</html>
+    {# 3. Balance de hoy: una tarjeta por moneda con la "cuenta" a la vista #}
+    <h2 class="titulo-seccion text-uppercase text-body-secondary fw-semibold mb-1">Balance de hoy</h2>
+    <p class="small text-body-secondary mb-3">Cada tarjeta muestra cómo se llega al saldo actual de esa moneda.</p>
+    <div class="row g-3 mb-2">
+        {% for f in balance.monedas %}
+        <div class="col-sm-6 col-xl-3">
+            <div class="card bg-body-tertiary h-100">
+                <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
+                    <span class="fw-bold fs-6">{{ f.moneda }}</span>
+                    <span class="icono-moneda"><i class="bi bi-cash"></i></span>
+                </div>
+                <div class="card-body small d-flex flex-column gap-2">
+                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Al abrir</span><span>{{ f.saldo_al_abrir|floatformat:"-2g" }}</span></div>
+                    <div class="d-flex justify-content-between"><span class="text-body-secondary">+ Carga inicial</span><span>{{ f.carga_inicial|floatformat:"-2g" }}</span></div>
+                    <div class="d-flex justify-content-between"><span class="text-body-secondary">+ Recibido</span><span class="text-success">{{ f.recibido|floatformat:"-2g" }}</span></div>
+                    <div class="d-flex justify-content-between"><span class="text-body-secondary">− Entregado</span><span class="text-danger">{{ f.entregado|floatformat:"-2g" }}</span></div>
+                </div>
+                <div class="card-footer bg-transparent d-flex justify-content-between align-items-baseline">
+                    <span class="small fw-semibold">Saldo actual</span>
+                    <span class="fs-5 fw-bold">{{ f.saldo_actual|floatformat:"-2g" }}</span>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-12"><div class="alert alert-info mb-0">La caja todavía no tiene billetes.</div></div>
+        {% endfor %}
+    </div>
+    <p class="text-body-secondary small mb-5">
+        {{ balance.operaciones }} operaci{{ balance.operaciones|pluralize:"ón,ones" }} en esta sesión.
+        Todo sale de los movimientos de billetes registrados: al abrir + carga inicial + recibido − entregado = saldo actual.
+    </p>
+
+    {# 4. Movimientos: moneda en su propia columna, tipo como etiqueta de color #}
+    <h2 class="titulo-seccion text-uppercase text-body-secondary fw-semibold mb-3">Últimos movimientos de billetes</h2>
+    <div class="card bg-body-tertiary mb-5">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr class="small text-uppercase text-body-secondary">
+                        <th class="ps-3">Fecha</th>
+                        <th>Tipo</th>
+                        <th>Moneda</th>
+                        <th>Billetes</th>
+                        <th class="text-end">Importe</th>
+                        <th class="pe-3">Origen</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for m in movimientos %}
+                    <tr>
+                        <td class="ps-3 text-nowrap text-body-secondary">{{ m.fecha_hora|date:"d/m/Y H:i" }}</td>
+                        <td>
+                            {% if m.tipo == 'ENTRADA' %}
+                            <span class="badge rounded-pill bg-success-subtle text-success-emphasis">Entrada</span>
+                            {% else %}
+                            <span class="badge rounded-pill bg-danger-subtle text-danger-emphasis">Salida</span>
+                            {% endif %}
+                        </td>
+                        <td class="fw-semibold">{{ m.billete.moneda.codigo }}</td>
+                        <td>{{ m.cantidad }} × {{ m.billete.denominacion|floatformat:"-2g" }}</td>
+                        <td class="text-end fw-semibold">{{ m.subtotal|floatformat:"-2g" }}</td>
+                        <td class="pe-3 text-body-secondary">{% if m.transaccion_id %}Operación #{{ m.transaccion_id }}{% else %}Carga inicial{% endif %}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6" class="text-center text-body-secondary py-4">Todavía no hay movimientos en esta caja.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {# 5. Últimas operaciones (con el botón de anular las exitosas en efectivo) #}
+    <h2 class="titulo-seccion text-uppercase text-body-secondary fw-semibold mb-3">Últimas operaciones</h2>
+    <div class="card bg-body-tertiary mb-5">
+        {% include 'caja/_operaciones.html' %}
+    </div>
+
+    {# 6. Arqueo: una tarjeta por moneda para contar los billetes #}
+    <h2 class="titulo-seccion text-uppercase text-body-secondary fw-semibold mb-1">Arqueo de billetes</h2>
+    <p class="small text-body-secondary mb-3">Contá los billetes de cada moneda y registrá el arqueo: el sistema anota la diferencia contra lo esperado.</p>
+    {% for g in monedas %}
+    <div class="card bg-body-tertiary mb-3">
+        <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
+            <span class="fw-bold">{{ g.moneda }}</span>
+            <span class="icono-moneda"><i class="bi bi-cash"></i></span>
+        </div>
+        <div class="card-body">
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="moneda" value="{{ g.moneda_id }}">
+                <div class="table-responsive">
+                    <table class="table align-middle mb-3">
+                        <thead>
+                            <tr class="small text-uppercase text-body-secondary">
+                                <th>Denominación</th>
+                                <th>En sistema</th>
+                                <th>Subtotal</th>
+                                <th style="width: 160px;">Contado</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for d in g.denominaciones %}
+                            <tr>
+                                <td>{{ d.denominacion|floatformat:"-2" }}</td>
+                                <td>{{ d.cantidad }}</td>
+                                <td>{{ d.subtotal|floatformat:"-2" }}</td>
+                                <td>
+                                    <input type="number" name="contado_{{ d.billete_id }}" class="form-control form-control-sm" min="0" step="1" placeholder="0">
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <th colspan="2">Total en sistema</th>
+                                <th>{{ g.total|floatformat:"-2" }}</th>
+                                <th></th>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <span class="text-body-secondary small">Lo que dejes vacío cuenta como 0 billetes.</span>
+                    <button type="submit" class="btn btn-primary">Registrar arqueo de {{ g.moneda }}</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% empty %}
+        <div class="alert alert-info text-center">El administrador todavía no cargó denominaciones de billetes.</div>
+    {% endfor %}
+    <div class="mb-5"></div>
+{% endif %}
+
+{# 7. Últimos arqueos #}
+<h2 class="titulo-seccion text-uppercase text-body-secondary fw-semibold mb-3">Últimos arqueos</h2>
+<div class="card bg-body-tertiary">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr class="small text-uppercase text-body-secondary">
+                    <th class="ps-3">Fecha</th>
+                    <th>Moneda</th>
+                    <th>Esperado</th>
+                    <th>Contado</th>
+                    <th class="pe-3">Diferencia</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in arqueos %}
+                <tr>
+                    <td class="ps-3 text-nowrap text-body-secondary">{{ a.fecha_hora|date:"d/m/Y H:i" }}</td>
+                    <td class="fw-semibold">{{ a.moneda.codigo }}</td>
+                    <td>{{ a.total_esperado|floatformat:"-2" }}</td>
+                    <td>{{ a.total_contado|floatformat:"-2" }}</td>
+                    <td class="pe-3">
+                        {% if a.diferencia == 0 %}
+                            <span class="badge rounded-pill bg-success-subtle text-success-emphasis">sin diferencia</span>
+                        {% else %}
+                            <span class="badge rounded-pill bg-danger-subtle text-danger-emphasis">{{ a.diferencia|floatformat:"-2" }}</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="text-center text-body-secondary py-4">Todavía no hiciste arqueos.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

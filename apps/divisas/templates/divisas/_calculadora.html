@@ -3,7 +3,7 @@ Calculadora de divisas (cotizaciones públicas y autoservicio). Espera ``tasas``
 calculó, ``resultado``, ``tasa_aplicada``, ``tipo_operacion``, ``moneda_destino``, ``error``,
 ``moneda_seleccionada`` y ``cantidad_ingresada``. El formulario se manda a la misma página.
 {% endcomment %}
-<div class="card h-100 shadow-sm border-0">
+<div class="card h-100 bg-body-tertiary">
     <div class="card-body">
         <h5 class="card-title mb-3">Calculadora de Divisas</h5>
 
@@ -55,14 +55,14 @@ calculó, ``resultado``, ``tasa_aplicada``, ``tipo_operacion``, ``moneda_destino
         </form>
 
         {% if resultado %}
-            <div class="mt-4 p-3 bg-light rounded border text-center">
+            <div class="mt-4 p-3 bg-body-secondary rounded border text-center">
                 <h6 class="text-success mb-1">Resultado de la Simulación</h6>
                 {% if tipo_operacion == 'cambio' %}
                     <p class="fs-4 mb-0"><strong>{{ resultado|floatformat:2 }} {{ moneda_destino }}</strong></p>
-                    <small class="text-muted">Pasando por guaraníes, sin comisión.</small>
+                    <small class="text-body-secondary">Pasando por guaraníes, sin comisión.</small>
                 {% else %}
                     <p class="fs-4 mb-0"><strong>{{ resultado|floatformat:2 }} PYG</strong></p>
-                    <small class="text-muted">Tasa aplicada: {{ tasa_aplicada|floatformat:2 }} PYG</small>
+                    <small class="text-body-secondary">Tasa aplicada: {{ tasa_aplicada|floatformat:2 }} PYG</small>
                 {% endif %}
             </div>
         {% endif %}
