@@ -40,6 +40,17 @@ DEBUG = env.bool('DEBUG', default=True)
 
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=[])
 
+# Dirección con la que los usuarios abren la app en un despliegue (por ejemplo
+# http://192.168.1.50 o https://miapp.example.com). La usan los comandos
+# configure_keycloak_* para registrar en Keycloak las URL de retorno del login y
+# del logout. Vacía en desarrollo: alcanza con localhost.
+APP_PUBLIC_URL = env('APP_PUBLIC_URL', default='').rstrip('/')
+
+# Orígenes que Django acepta en formularios POST cuando la app se publica con un
+# nombre o puerto distinto del propio (ej. detrás de Nginx). Con el encabezado
+# Host bien reenviado por el proxy no hace falta, pero se deja configurable.
+CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=[])
+
 
 # Application definition
 

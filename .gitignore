@@ -12,3 +12,6 @@ docs/_build/
 # Estáticos juntados por collectstatic (AMB) — se regeneran en el contenedor
 staticfiles/*
 !staticfiles/.gitkeep
+
+# Respaldos de bases de datos (scripts/desplegar.sh backup)
+backups/

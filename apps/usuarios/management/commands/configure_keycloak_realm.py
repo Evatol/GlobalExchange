@@ -36,9 +36,20 @@ DEFAULT_REDIRECT_URIS = [
     "http://localhost:8000/*",
     "http://127.0.0.1:8000/*",
 ]
+
+
+def redirect_uris():
+    """URL de retorno del login: las de desarrollo y, en un despliegue
+    (``APP_PUBLIC_URL`` definida), también la dirección pública de la app."""
+    uris = list(DEFAULT_REDIRECT_URIS)
+    publica = getattr(settings, "APP_PUBLIC_URL", "")
+    if publica:
+        uris.append(f"{publica}/*")
+    return uris
+
+
 DEFAULT_WEB_ORIGINS = ["+"]  # "+" = todos los orígenes de los redirect URIs
 POST_LOGOUT_ATTR_KEY = "post.logout.redirect.uris"
-DEFAULT_POST_LOGOUT_URIS = list(DEFAULT_REDIRECT_URIS)
 
 
 class Command(BaseCommand):
@@ -141,7 +152,18 @@ class Command(BaseCommand):
         self.stdout.write(self.style.MIGRATE_HEADING(f"Cliente '{client_id}' ({realm}):"))
 
         if cliente is not None:
-            self.stdout.write("  ya existe. No se toca.")
+            self.stdout.write("  ya existe. No se tocan sus ajustes.")
+            # Único ajuste que sí se completa: si el sistema ahora se abre por otra
+            # dirección (APP_PUBLIC_URL), se suma a las URL de retorno ya registradas.
+            faltantes = [u for u in redirect_uris() if u not in (cliente.get("redirectUris") or [])]
+            if faltantes and not options["dry_run"]:
+                try:
+                    admin.update_client(cliente["id"], {
+                        "redirectUris": list(cliente.get("redirectUris") or []) + faltantes,
+                    })
+                except KeycloakError as exc:
+                    raise CommandError(f"Falló al sumar las URL de retorno:\n  {exc}") from exc
+                self.stdout.write(self.style.SUCCESS(f"  OK - URL de retorno agregadas: {faltantes}"))
             return
 
         if not client_secret:
@@ -159,14 +181,14 @@ class Command(BaseCommand):
             "standardFlowEnabled": True,
             "directAccessGrantsEnabled": True,
             "serviceAccountsEnabled": False,
-            "redirectUris": DEFAULT_REDIRECT_URIS,
+            "redirectUris": redirect_uris(),
             "webOrigins": DEFAULT_WEB_ORIGINS,
             "attributes": {
-                POST_LOGOUT_ATTR_KEY: "##".join(DEFAULT_POST_LOGOUT_URIS),
+                POST_LOGOUT_ATTR_KEY: "##".join(redirect_uris()),
             },
         }
 
-        self.stdout.write(f"  no existe. Se va a crear con redirectUris: {DEFAULT_REDIRECT_URIS}")
+        self.stdout.write(f"  no existe. Se va a crear con redirectUris: {redirect_uris()}")
 
         if options["dry_run"]:
             self.stdout.write(f"[dry-run] create_client(...) <- {payload}")

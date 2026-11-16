@@ -24,6 +24,15 @@ ATTR_KEY = "post.logout.redirect.uris"
 DEFAULT_URIS = ["http://127.0.0.1:8000/*"]
 
 
+def uris_por_defecto():
+    """Post-logout URIs: la de desarrollo y, en un despliegue (``APP_PUBLIC_URL``
+    definida), también la dirección pública de la app."""
+    uris = list(DEFAULT_URIS)
+    if getattr(settings, "APP_PUBLIC_URL", ""):
+        uris.append(f"{settings.APP_PUBLIC_URL}/*")
+    return uris
+
+
 class Command(BaseCommand):
     help = (
         "Agrega los post-logout redirect URIs al cliente OIDC en Keycloak "
@@ -43,14 +52,14 @@ class Command(BaseCommand):
             action="append",
             dest="uris",
             default=None,
-            help=f"post-logout redirect URI (repetible). Default: {DEFAULT_URIS}",
+            help=f"post-logout redirect URI (repetible). Default: {DEFAULT_URIS} más APP_PUBLIC_URL si está definida.",
         )
         parser.add_argument("--dry-run", action="store_true")
 
     def handle(self, *args, **options):
         realm = settings.KEYCLOAK_REALM
         client_id = options["client_id"]
-        wanted = options["uris"] or list(DEFAULT_URIS)
+        wanted = options["uris"] or uris_por_defecto()
 
         admin = KeycloakAdmin(
             server_url=settings.KEYCLOAK_SERVER_URL,
