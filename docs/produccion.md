@@ -14,7 +14,116 @@ configuración. Cada uno se levanta con un solo comando.
 | Base de datos | volumen `postgres_data` | volumen propio `postgres_prod_data` |
 | Keycloak | volumen `keycloak_data` | volumen propio `keycloak_prod_data` |
 
-## Qué se configuró
+## Despliegue de producción en un servidor (Hito 8)
+
+Además del "producción local" de abajo (Hito 5, `levantar_sistema.sh --prod`),
+el proyecto se despliega en **un servidor aparte, accesible desde otros equipos
+de la red**, con un solo comando y sin pasos manuales:
+
+```bash
+git clone <repositorio> GlobalExchange && cd GlobalExchange
+./scripts/desplegar.sh
+```
+
+Funciona en Ubuntu, Debian y Arch/CachyOS. Si falta Docker, lo instala.
+
+### Qué levanta
+
+| Servicio | Función |
+|---|---|
+| **nginx** | Único punto de entrada (puerto 80). Sirve los estáticos y reenvía el resto a gunicorn. |
+| **web** | Django con gunicorn (3 workers), `DEBUG=False`. |
+| **postgres** | Base de la aplicación. No se publica fuera de la red interna de Docker. |
+| **keycloak** | Modo producción (`start`, no `start-dev`), con su propia base. Puerto 8080. |
+| **keycloak_db** | PostgreSQL exclusivo de Keycloak. |
+| **facturas** | Cada minuto ejecuta `procesar_facturas` (emite, reintenta y consulta facturas). |
+
+### Qué hace el script, en orden
+
+1. **Docker:** lo instala si falta, arranca el servicio y usa `sudo` si el usuario no está en el grupo `docker`.
+2. **Configuración:** la primera vez genera **todos los secretos al azar** en `.env.deploy` (permisos 600, ignorado por git) y detecta la IP del servidor. Las veces siguientes los reutiliza. Copia, una sola vez, las claves de Stripe de prueba y de correo que existan en tu `.env`.
+3. **Puertos:** avisa si 80 u 8080 están ocupados y abre el firewall (`ufw`) si está activo.
+4. **Construcción y arranque:** `docker compose up --build -d --wait`: vuelve cuando todos los servicios están sanos. En el arranque de `web` se aplican las migraciones, se juntan los estáticos y se configura Keycloak (realm, cliente, roles, idioma y URL de retorno con la dirección pública).
+5. **Datos de demostración** (omitibles con `--sin-demo`).
+6. **Verificación:** entra por la dirección pública, como lo haría otra máquina, y comprueba: la app responde, atiende Nginx, `DEBUG` apagado, estáticos servidos, el login redirige a Keycloak, Keycloak en `start` con su realm, Postgres no expuesto, el proceso de facturas activo, `check --deploy` sin errores y `verificar_despliegue` (base, facturación, PDF, cajas y terminales). Termina con código 1 si algo falla.
+
+Es **idempotente**: volver a correrlo actualiza lo que cambió sin perder datos ni cambiar secretos.
+
+### Opciones y acciones
+
+```text
+./scripts/desplegar.sh --host 192.168.1.50      # dirección con la que se abrirá
+./scripts/desplegar.sh --puerto 8088 --puerto-keycloak 8180   # si 80/8080 están ocupados
+./scripts/desplegar.sh --sin-demo               # sin usuarios ni datos de demostración
+./scripts/desplegar.sh --limpio                 # BORRA los datos de producción y empieza de cero
+./scripts/desplegar.sh verificar | estado | logs [servicio] | backup | parar
+```
+
+`backup` guarda en `backups/` un volcado de cada base (aplicación y Keycloak).
+
+### En una máquina virtual (VirtualBox)
+
+Con el adaptador en **modo puente (Bridged)** la VM toma una IP de la red local
+y el script la detecta solo. Si el puente no funciona (por ejemplo, con algunas
+redes Wi-Fi), se usa **NAT con reenvío de puertos**:
+
+1. En VirtualBox, *Configuración → Red → Adaptador 1 (NAT) → Reenvío de puertos*,
+   con IP del anfitrión vacía (así también se alcanza desde otros dispositivos):
+
+   | Puerto del anfitrión | Puerto de la VM | Para qué |
+   |---|---|---|
+   | 2222 | 22 | SSH |
+   | 8088 | 8088 | Aplicación (Nginx) |
+   | 8180 | 8180 | Keycloak |
+
+2. Dentro de la VM, como la IP que ve (`10.0.2.15`) no se alcanza desde afuera,
+   hay que indicar **la IP del anfitrión** con la que se va a abrir el sistema:
+
+   ```bash
+   ./scripts/desplegar.sh --ip 192.168.100.212 --puerto 8088 --puerto-keycloak 8180
+   ```
+
+3. Abrir siempre el sistema por **esa IP** (`http://192.168.100.212:8088`), no por
+   `localhost`: Keycloak solo acepta volver a las direcciones que se registraron.
+   Si la IP del anfitrión cambia (otro Wi-Fi), repetir el comando con la nueva.
+
+En la verificación final, la línea informativa *"no responde desde esta
+máquina"* es normal en NAT y no cuenta como falla.
+
+Para copiar el proyecto a la VM (sin secretos locales ni código ajeno):
+
+```bash
+rsync -az --info=progress2 -e "ssh -p 2222" \
+  --exclude='.git/' --exclude='venv/' --exclude='.venv/' \
+  --exclude='__pycache__/' --exclude='*.pyc' --exclude='docs/_build/' \
+  --exclude='.env.deploy' --exclude='backups/' \
+  --include='staticfiles/.gitkeep' --exclude='staticfiles/*' \
+  ./ angel@localhost:~/GlobalExchange/
+```
+
+Se excluye `.env.deploy` para que la VM genere sus propios secretos, como en una
+máquina limpia.
+
+### Si el despliegue falla
+
+| Síntoma | Causa probable | Qué hacer |
+|---|---|---|
+| "Puertos ocupados por otro programa" | Otro servicio usa el 80 u 8080 | Usar `--puerto` y `--puerto-keycloak` |
+| "algún servicio no llegó a estar sano" | Un contenedor no arrancó | Leer los últimos logs que imprime el script; `./scripts/desplegar.sh logs keycloak` (o `web`) |
+| El login da "Invalid parameter: redirect_uri" | Se abrió por una dirección no registrada (ej. `localhost`) o cambió la IP | Abrir por la IP indicada, o volver a correr con `--ip <nueva IP>`: suma la nueva URL a Keycloak |
+| La página no abre desde otro equipo | Firewall, o adaptador de red NAT en la VM | Abrir los puertos o pasar la VM a modo puente |
+| "falta DB_PASSWORD" y similares | Se borró `.env.deploy` | Los secretos no se pueden regenerar sobre datos existentes: `--limpio` (borra los datos) |
+| `verificar_despliegue` falla | Faltan datos de demostración | Correr sin `--sin-demo`, o `docker compose -p globalexchange_prod exec web python manage.py seed_datos_demo` |
+
+### Limitaciones del despliegue
+
+- **Sin HTTPS.** No hay dominio ni certificado, así que se accede por HTTP, y `SECURE_SSL_REDIRECT`, las cookies seguras y HSTS están desactivados. Con un dominio habría que agregar un proxy con TLS, pasar esas variables a `True` y usar URLs `https` en Keycloak: es infraestructura, no código.
+- **Usuarios de demostración públicos.** Sus contraseñas están en el repositorio; para un uso real, `--sin-demo`.
+- **La pasarela simulada queda activa** (`PASARELA_SIMULADA_ACTIVA`): el proyecto no cobra dinero real. Stripe funciona con las claves de prueba que haya en `.env.deploy`.
+
+---
+
+## Producción local (Hito 5): qué se configuró
 
 - **Configuración por variables de entorno** con `django-environ`
   (`config/settings.py`): `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS`, base de

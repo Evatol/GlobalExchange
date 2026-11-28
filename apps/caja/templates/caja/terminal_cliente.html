@@ -3,11 +3,11 @@
 {% block contenido %}
 <div class="row justify-content-center">
     <div class="col-md-8 col-lg-6">
-        <div class="card shadow-sm border-0">
+        <div class="card bg-body-tertiary">
             <div class="card-body p-4">
                 {% if clientes %}
                     <h2 class="h4 mb-1">¿Con qué cliente querés operar?</h2>
-                    <p class="text-muted">Tu usuario está asociado a más de un cliente.</p>
+                    <p class="text-body-secondary">Tu usuario está asociado a más de un cliente.</p>
                     {% if error %}
                         <div class="alert alert-danger py-2">{{ error }}</div>
                     {% endif %}
@@ -20,7 +20,7 @@
                                        {% if c.pk == cliente_activo.pk %}checked{% endif %} required>
                                 <span>
                                     <strong>{{ c.nombre }}</strong><br>
-                                    <small class="text-muted">{{ c.documento }} · {{ c.get_categoria_display }}</small>
+                                    <small class="text-body-secondary">{{ c.documento }} · {{ c.get_categoria_display }}</small>
                                 </span>
                             </label>
                             {% endfor %}

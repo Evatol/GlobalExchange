@@ -1,0 +1,185 @@
+# Despliegue de PRODUCCIÓN de Global Exchange (Hito 8): Nginx + gunicorn +
+# PostgreSQL + Keycloak en modo producción (`start`, con su propia base).
+#
+# No se usa a mano: lo levanta scripts/desplegar.sh, que genera los secretos en
+# .env.deploy (fuera de git), detecta la dirección del servidor y verifica todo.
+#
+#   ./scripts/desplegar.sh
+#
+# Diferencias con docker-compose.prod.yml (el "producción local" del Hito 5):
+#   - Nginx delante de la aplicación; la app ya no publica su puerto.
+#   - Keycloak en `start` (no `start-dev`) con PostgreSQL propio, no H2.
+#   - Ningún secreto con valor por defecto: todos salen de .env.deploy.
+#   - Se accede por la IP/nombre del servidor, desde cualquier equipo de la red.
+#   - Un proceso aparte emite y reintenta las facturas electrónicas pendientes.
+#
+# Sin HTTPS: no hay dominio ni certificado (limitación documentada en
+# docs/produccion.md). Con uno, basta un proxy con TLS y activar las variables
+# SECURE_* de Django.
+name: ${COMPOSE_PROJECT_NAME:-globalexchange_prod}
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-Global_Exchange}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?falta DB_PASSWORD (lo genera scripts/desplegar.sh)}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  keycloak_db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${KC_DB_PASSWORD:?falta KC_DB_PASSWORD}
+    volumes:
+      - keycloak_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.7.3
+    restart: unless-stopped
+    command: start
+    depends_on:
+      keycloak_db:
+        condition: service_healthy
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?falta KEYCLOAK_ADMIN_PASSWORD}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak_db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD}
+      # URL con la que el NAVEGADOR ve a Keycloak. Fija el "issuer" de los tokens:
+      # tiene que ser siempre la misma, sin importar por dónde llegue cada pedido
+      # (el navegador por la IP, Django por el nombre del servicio).
+      KC_HOSTNAME: http://${APP_HOST:?falta APP_HOST}:${KC_PORT:-8080}
+      # Sin TLS (ver arriba): Keycloak en `start` lo exige salvo que se habilite HTTP.
+      KC_HTTP_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "${KC_PORT:-8080}:8080"
+    healthcheck:
+      # La imagen no trae curl: se consulta /health/ready (puerto de gestión 9000)
+      # con el /dev/tcp de bash.
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"status": "UP"' <&3
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 40s
+
+  web:
+    build: .
+    image: globalexchange-deploy-web:latest
+    command: gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3 --access-logfile -
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    volumes:
+      - static_data:/app/staticfiles
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/divisas/')"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+    environment: &app_env
+      DEBUG: "False"
+      SECRET_KEY: ${SECRET_KEY:?falta SECRET_KEY}
+      ALLOWED_HOSTS: ${APP_HOST},localhost,127.0.0.1
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:?falta APP_PUBLIC_URL}
+      CSRF_TRUSTED_ORIGINS: ${APP_PUBLIC_URL}
+
+      DB_NAME: ${DB_NAME:-Global_Exchange}
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_HOST: postgres
+      DB_PORT: 5432
+
+      # Puertas adentro, Django habla con Keycloak por el nombre del servicio; el
+      # navegador lo ve en la dirección pública.
+      KEYCLOAK_SERVER_URL: http://keycloak:8080/
+      KEYCLOAK_PUBLIC_URL: http://${APP_HOST}:${KC_PORT:-8080}/
+      KEYCLOAK_HOST: keycloak
+      KEYCLOAK_PORT: 8080
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-GlobalExchange}
+      KEYCLOAK_ADMIN_USER: ${KEYCLOAK_ADMIN_USER:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+
+      OIDC_RP_CLIENT_ID: ${OIDC_RP_CLIENT_ID:-django-backend}
+      OIDC_RP_CLIENT_SECRET: ${OIDC_RP_CLIENT_SECRET:?falta OIDC_RP_CLIENT_SECRET}
+
+      SEED_DEMO_USERS: ${SEED_DEMO_USERS:-true}
+      WEBHOOK_PAGO_SECRET: ${WEBHOOK_PAGO_SECRET:?falta WEBHOOK_PAGO_SECRET}
+      # Proyecto académico: sin cobros reales, la pasarela simulada queda disponible.
+      PASARELA_SIMULADA_ACTIVA: ${PASARELA_SIMULADA_ACTIVA:-true}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+
+      FACTURACION_PROVEEDOR: ${FACTURACION_PROVEEDOR:-simulado}
+      FACTURA_SEGURA_TOKEN: ${FACTURA_SEGURA_TOKEN:-}
+      FACTURACION_ENVIAR_CORREO: ${FACTURACION_ENVIAR_CORREO:-true}
+
+      EMAIL_BACKEND: ${EMAIL_BACKEND:-django.core.mail.backends.console.EmailBackend}
+      EMAIL_HOST_USER: ${EMAIL_HOST_USER:-globalexchange314@gmail.com}
+      EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+
+      # Sin TLS: redirigir a HTTPS o marcar las cookies como seguras dejaría la app
+      # inaccesible. HSTS en 0 para que ningún navegador "recuerde" este host.
+      SECURE_SSL_REDIRECT: "False"
+      SESSION_COOKIE_SECURE: "False"
+      CSRF_COOKIE_SECURE: "False"
+      SECURE_HSTS_SECONDS: "0"
+      SECURE_HSTS_INCLUDE_SUBDOMAINS: "False"
+      SECURE_HSTS_PRELOAD: "False"
+
+  # Equivalente al cron que pide apps/facturacion: crea, reintenta y consulta las
+  # facturas electrónicas pendientes cada minuto. No arranca hasta que "web" esté
+  # sano, o sea, con las migraciones ya aplicadas.
+  facturas:
+    image: globalexchange-deploy-web:latest
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c", "while true; do python manage.py procesar_facturas; sleep 60; done"]
+    environment: *app_env
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+    ports:
+      - "${HTTP_PORT:-80}:80"
+    volumes:
+      - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - static_data:/srv/static:ro
+
+volumes:
+  postgres_data:
+  keycloak_db_data:
+  static_data:

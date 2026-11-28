@@ -1,0 +1,30 @@
+{% comment %}
+Layout base de las pantallas del portal (rediseño oscuro): barra de navegación + contenedor + scripts.
+Cada pantalla hace {% extends 'usuarios/base_portal.html' %} y rellena:
+  titulo       texto de la pestaña ("GlobalExchange - <titulo>")
+  head_extra   (opcional) más <link>/<style> para el <head>
+  navbar       (opcional) reemplaza la barra: pantalla pública, autoservicio, cajero
+  avisos       (opcional) acá va el parcial de avisos en tiempo real, justo debajo de la barra
+  contenido    el cuerpo de la pantalla, dentro del contenedor
+  scripts      (opcional) <script> propios, después de Bootstrap
+Cada pantalla tiene que terminar con su </body>: ahí inyecta InactividadMiddleware su aviso de cierre de sesión.
+{% endcomment %}<!DOCTYPE html>
+<html lang="es" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>GlobalExchange - {% block titulo %}{% endblock %}</title>
+    {% include 'usuarios/_head_menu.html' %}
+    {% block head_extra %}{% endblock %}
+</head>
+<body>
+{% block navbar %}{% include 'usuarios/_navbar_principal.html' %}{% endblock %}
+{% block avisos %}{% endblock %}
+<div class="{% block clase_contenedor %}container py-5{% endblock %}">
+{% block contenido %}{% endblock %}
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

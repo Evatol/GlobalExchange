@@ -913,8 +913,8 @@ class ConfirmacionDePagoTests(TestCase):
         self.client.post(self._url(tx, 'confirmar/'))
         resp = self.client.get(self._url(tx))
         html = resp.content.decode()
-        self.assertEqual(html.count(f'<h2>Operación #{tx.pk}</h2>'), 1)
-        self.assertEqual(html.count('class="card shadow-sm border-0"'), 1)
+        self.assertEqual(html.count(f'<h1 class="h3 mb-1">Operación #{tx.pk}</h1>'), 1)
+        self.assertEqual(html.count('class="card bg-body-tertiary"'), 1)
         self.assertEqual(html.count('Nueva operación'), 1)
 
     def test_confirmar_sin_cambio_de_cotizacion_queda_exitosa(self):
