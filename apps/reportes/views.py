@@ -3,8 +3,9 @@
 Cada pantalla muestra el reporte filtrado y, con ``?formato=csv|excel|pdf``, lo descarga
 con los mismos filtros: el archivo siempre coincide con lo que se ve.
 
-* Reporte de transacciones: administrador y analista.
-* Reporte de ganancias: solo administrador (es información financiera del negocio).
+* Reporte de transacciones y reporte de ganancias: administrador y analista. El analista
+  consulta todo en solo lectura (clientes, facturas, banco, historial), así que también ve las
+  ganancias; el cajero y el usuario final no acceden a ninguno.
 """
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -14,10 +15,11 @@ from django.shortcuts import render
 
 from apps.divisas.models import Moneda
 from apps.transacciones.models import Transaccion
+from apps.usuarios.models import Cliente
 from apps.usuarios.permissions import ADMINISTRADOR, ANALISTA, tiene_rol
 
 from . import services
-from .exportadores import FORMATOS, Reporte, Seccion, exportar
+from .exportadores import FORMATOS, Reporte, Seccion, exportar, formatear
 
 POR_PAGINA = 50
 
@@ -37,11 +39,13 @@ def _contexto_filtros(filtros, request):
         'tipos': Transaccion.TIPOS,
         'estados': Transaccion.ESTADOS,
         'modalidades': services.MODALIDADES,
+        'clientes': Cliente.objects.order_by('nombre'),
         'filtros': {
             'fecha_desde': request.GET.get('fecha_desde', ''),
             'fecha_hasta': request.GET.get('fecha_hasta', ''),
             'tipo': filtros.tipo,
             'moneda': str(filtros.moneda_id or ''),
+            'cliente': str(filtros.cliente_id or ''),
             'estado': filtros.estado,
             'modalidad': filtros.modalidad,
         },
@@ -176,6 +180,17 @@ def _reporte_ganancias(filtros, datos):
                 'Ganancias por moneda', 'Moneda',
                 [[f['moneda'], f['operaciones'], f['monto'], f['comision']] for f in datos['por_moneda']],
             ),
+            Seccion(
+                'Ganancias por cliente',
+                ['Cliente', 'Operaciones', 'Monto operado (Gs)', 'Ganancia por comisión (Gs)',
+                 '% de la ganancia'],
+                [[f'{f["cliente"]} · {f["categoria"]}', f['operaciones'], f['monto'], f['comision'],
+                  f'{formatear(f["porcentaje"], 1)} %']
+                 for f in datos['por_cliente']],
+                total=['Total', total['operaciones'], total['monto'], total['comision'],
+                       '100,0 %' if total['comision'] else '0,0 %'],
+                numericas=(1, 2, 3, 4),
+            ),
             seccion(
                 'Ganancias por tipo de operación', 'Tipo',
                 [[f['etiqueta'], f['operaciones'], f['monto'], f['comision']] for f in datos['por_tipo']],
@@ -193,7 +208,8 @@ def reporte_ganancias_view(request):
     """Reporte de ganancias por comisión (solo operaciones exitosas), por período, moneda,
     tipo y modalidad, con total general y descarga en CSV, Excel o PDF."""
     _exigir_rol(
-        request, (ADMINISTRADOR,), 'El reporte de ganancias es solo para administradores.'
+        request, (ADMINISTRADOR, ANALISTA),
+        'El reporte de ganancias es solo para administradores y analistas.',
     )
     filtros, errores = services.leer_filtros(request.GET)
     agrupar = request.GET.get('agrupar', 'dia')
@@ -205,7 +221,7 @@ def reporte_ganancias_view(request):
     if errores:
         datos = {
             'agrupar': agrupar, 'por_periodo': [], 'por_moneda': [], 'por_tipo': [],
-            'por_modalidad': [],
+            'por_modalidad': [], 'por_cliente': [],
             'total': {'operaciones': 0, 'exitosas': 0, 'monto': 0, 'comision': 0},
         }
     else:

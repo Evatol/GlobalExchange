@@ -42,15 +42,13 @@ representa). El selector de cliente solo aparece si la vista pasa ``mis_clientes
                     </ul>
                 </li>
 
-                {# Reportes: transacciones (administrador y analista), ganancias (solo administrador) #}
+                {# Reportes: transacciones y ganancias (administrador y analista) #}
                 {% if puede_gestionar_divisas %}
                 <li class="nav-item dropdown">
                     <a class="nav-link dropdown-toggle {% if nav_seccion == 'reportes' %}active{% endif %}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Reportes</a>
                     <ul class="dropdown-menu">
                         <li><a class="dropdown-item {% if nav_item == 'reporte_transacciones' %}active{% endif %}" href="{% url 'reporte_transacciones' %}"><i class="bi bi-table me-2"></i>Transacciones</a></li>
-                        {% if es_administrador %}
                         <li><a class="dropdown-item {% if nav_item == 'reporte_ganancias' %}active{% endif %}" href="{% url 'reporte_ganancias' %}"><i class="bi bi-cash-coin me-2"></i>Ganancias</a></li>
-                        {% endif %}
                     </ul>
                 </li>
                 {% endif %}

@@ -6,13 +6,14 @@ descargar en **PDF, Excel y CSV** con los mismos filtros que se ven en pantalla.
 | Reporte | URL | Quién lo ve |
 |---|---|---|
 | Transacciones | `/api/reportes/transacciones/` | Administrador y analista |
-| Ganancias | `/api/reportes/ganancias/` | Solo administrador |
+| Ganancias | `/api/reportes/ganancias/` | Administrador y analista |
 
-El cajero y el usuario final no tienen acceso a ninguno (acceso denegado).
+El analista consulta todo en solo lectura (clientes, facturas, banco, historial), por eso también ve
+las ganancias. El cajero y el usuario final no tienen acceso a ninguno (acceso denegado).
 
 ## Reporte de transacciones
 - **Filtros** (se pueden combinar): fecha desde/hasta, tipo (compra, venta, cambio), moneda,
-  estado y modalidad (digital, presencial o terminal de autoservicio).
+  cliente, estado y modalidad (digital, presencial o terminal de autoservicio).
 - **Qué muestra:** cuatro tarjetas (operaciones, monto operado, comisión cobrada y operaciones
   por estado), resúmenes por tipo y por moneda, y el detalle paginado de a 50 con fecha,
   cliente, tipo, moneda, cantidad, tasa, comisión, total, modalidad y estado.
@@ -29,8 +30,12 @@ El cajero y el usuario final no tienen acceso a ninguno (acceso denegado).
   comisión). El *spread* entre cotización de compra y de venta no se incluye: no se guarda por
   operación.
 - **Período:** rango de fechas libre y agrupación por **día, semana (desde el lunes) o mes**.
-- **Desgloses:** por período, por moneda, por tipo de operación y por modalidad. La suma de
-  cualquiera de ellos es el total general.
+- **Desgloses:** por período, por moneda, **por cliente**, por tipo de operación y por modalidad.
+  La suma de cualquiera de ellos es el total general.
+- **Por cliente:** cada cliente con su categoría, operaciones, monto operado, ganancia y qué
+  porcentaje del total representa, de mayor a menor ganancia. La comisión que paga cada uno
+  depende de su preferencia de tipo de cambio (mayorista 0,5 %, preferencial 1 %, estándar 1,5 %).
+  También se puede filtrar el reporte entero por un cliente.
 - **Cambio entre divisas:** la comisión se imputa a la moneda que entrega el cliente.
 - El filtro por estado no existe aquí: las ganancias son siempre de las exitosas.
 

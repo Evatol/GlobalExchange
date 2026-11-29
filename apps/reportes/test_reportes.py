@@ -89,7 +89,7 @@ class LaGananciaEsLaComisionDeLasExitosasTests(BaseReportesTests):
         datos = services.ganancias(self.filtros())
         total = datos['total']['comision']
         self.assertEqual(total, Decimal('465'))
-        for desglose in ('por_periodo', 'por_moneda', 'por_tipo', 'por_modalidad'):
+        for desglose in ('por_periodo', 'por_moneda', 'por_cliente', 'por_tipo', 'por_modalidad'):
             self.assertEqual(sum(f['comision'] for f in datos[desglose]), total, desglose)
             self.assertEqual(sum(f['operaciones'] for f in datos[desglose]), 4, desglose)
             self.assertEqual(sum(f['monto'] for f in datos[desglose]), Decimal('6500'), desglose)
@@ -105,8 +105,79 @@ class LaGananciaEsLaComisionDeLasExitosasTests(BaseReportesTests):
         datos = services.ganancias(self.filtros(desde=date(2030, 1, 1)))
         self.assertEqual(datos['total']['comision'], Decimal('0'))
         self.assertEqual(datos['total']['operaciones'], 0)
-        for desglose in ('por_periodo', 'por_moneda', 'por_tipo', 'por_modalidad'):
+        for desglose in ('por_periodo', 'por_moneda', 'por_cliente', 'por_tipo', 'por_modalidad'):
             self.assertEqual(datos[desglose], [])
+
+
+class GananciasPorClienteTests(BaseReportesTests):
+    def test_ordena_por_ganancia_y_calcula_el_porcentaje(self):
+        self.tx(comision='300', total='3000', cliente=self.cliente)
+        self.tx(comision='100', total='1000', cliente=self.cliente)
+        self.tx(comision='100', total='2000', cliente=self.otro)
+        self.tx(comision='5000', total='9000', estado='CANCELADA', cliente=self.otro)  # no cuenta
+        por_cliente = services.ganancias(self.filtros())['por_cliente']
+        self.assertEqual([f['cliente'] for f in por_cliente], ['Comercial Uno', 'Importadora Tres'])
+        uno, tres = por_cliente
+        self.assertEqual((uno['operaciones'], uno['monto'], uno['comision']), (2, Decimal('4000'), Decimal('400')))
+        self.assertEqual((tres['operaciones'], tres['comision']), (1, Decimal('100')))
+        self.assertEqual((uno['porcentaje'], tres['porcentaje']), (Decimal('80.0'), Decimal('20.0')))
+
+    def test_trae_la_categoria_del_cliente(self):
+        self.cliente.categoria = Cliente.CATEGORIA_MAYORISTA
+        self.cliente.save()
+        self.tx()
+        (fila,) = services.ganancias(self.filtros())['por_cliente']
+        self.assertEqual(fila['categoria'], 'Mayorista')
+
+    def test_el_porcentaje_con_total_cero(self):
+        self.assertEqual(services.porcentaje(Decimal('0'), Decimal('0')), Decimal('0'))
+
+    def test_un_cliente_con_solo_operaciones_no_exitosas_no_aparece(self):
+        self.tx(estado='CANCELADA', cliente=self.otro)
+        self.tx(cliente=self.cliente)
+        self.assertEqual([f['cliente'] for f in services.ganancias(self.filtros())['por_cliente']],
+                         ['Comercial Uno'])
+
+    def test_el_filtro_por_cliente(self):
+        self.tx(comision='300', cliente=self.cliente)
+        self.tx(comision='100', cliente=self.otro)
+        datos = services.ganancias(self.filtros(cliente_id=self.otro.id))
+        self.assertEqual(datos['total']['comision'], Decimal('100'))
+        self.assertEqual([f['cliente'] for f in datos['por_cliente']], ['Importadora Tres'])
+        ids = {t.cliente_id for t in services.transacciones_filtradas(self.filtros(cliente_id=self.cliente.id))}
+        self.assertEqual(ids, {self.cliente.id})
+
+    def test_leer_filtros_valida_el_cliente(self):
+        filtros, errores = services.leer_filtros({'cliente': str(self.cliente.id)})
+        self.assertEqual((filtros.cliente_id, errores), (self.cliente.id, []))
+        self.assertTrue(services.leer_filtros({'cliente': 'uno'})[1])
+        self.assertIn('cliente: Comercial Uno', self.filtros(cliente_id=self.cliente.id).descripcion())
+
+    def test_la_pantalla_muestra_cada_cliente_con_su_ganancia(self):
+        self.client.force_login(_login_con_rol('adm_rep', 'administrador'))
+        self.tx(comision='1500', total='101500', cliente=self.cliente)
+        self.tx(comision='500', total='9000', cliente=self.otro)
+        r = self.client.get(reverse('reporte_ganancias'))
+        self.assertContains(r, 'Ganancias por cliente')
+        self.assertContains(r, 'Comercial Uno')
+        self.assertContains(r, 'Importadora Tres')
+        self.assertContains(r, '75,0 %')  # 1.500 de 2.000
+        r = self.client.get(reverse('reporte_ganancias'), {'cliente': self.otro.id})
+        self.assertEqual([f['cliente'] for f in r.context['datos']['por_cliente']], ['Importadora Tres'])
+
+    def test_el_analista_ve_las_ganancias_por_cliente(self):
+        self.client.force_login(_login_con_rol('u_analista', 'analista'))
+        self.tx(cliente=self.cliente)
+        r = self.client.get(reverse('reporte_ganancias'))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, 'Comercial Uno')
+
+    def test_el_reporte_de_transacciones_tambien_filtra_por_cliente(self):
+        self.client.force_login(_login_con_rol('adm_rep', 'administrador'))
+        self.tx(cliente=self.cliente)
+        self.tx(cliente=self.otro)
+        r = self.client.get(reverse('reporte_transacciones'), {'cliente': self.cliente.id})
+        self.assertEqual(r.context['pagina'].paginator.count, 1)
 
 
 class AgrupacionPorPeriodoTests(BaseReportesTests):
@@ -218,7 +289,7 @@ class ResumenDeTransaccionesTests(BaseReportesTests):
 class PermisosTests(BaseReportesTests):
     def test_quien_ve_cada_reporte(self):
         esperado = {
-            'administrador': (200, 200), 'analista': (200, 403),
+            'administrador': (200, 200), 'analista': (200, 200),
             'cajero': (403, 403), 'usuario_final': (403, 403),
         }
         for rol, (transacciones, ganancias) in esperado.items():
@@ -230,8 +301,14 @@ class PermisosTests(BaseReportesTests):
         self.client.force_login(_login_con_rol('u_cajero', 'cajero'))
         for nombre in ('reporte_transacciones', 'reporte_ganancias'):
             self.assertEqual(self.client.get(reverse(nombre), {'formato': 'csv'}).status_code, 403)
-        self.client.force_login(_login_con_rol('u_analista', 'analista'))
+        self.client.force_login(_login_con_rol('u_usuario', 'usuario_final'))
         self.assertEqual(self.client.get(reverse('reporte_ganancias'), {'formato': 'pdf'}).status_code, 403)
+
+    def test_el_analista_descarga_ambos_reportes(self):
+        self.client.force_login(_login_con_rol('u_analista', 'analista'))
+        for nombre in ('reporte_transacciones', 'reporte_ganancias'):
+            for formato in ('pdf', 'excel', 'csv'):
+                self.assertEqual(self.client.get(reverse(nombre), {'formato': formato}).status_code, 200)
 
     def test_sin_sesion_pide_ingresar(self):
         for nombre in ('reporte_transacciones', 'reporte_ganancias'):
@@ -239,15 +316,18 @@ class PermisosTests(BaseReportesTests):
             self.assertEqual(r.status_code, 302)
             self.assertNotEqual(r.status_code, 200)
 
-    def test_el_menu_ofrece_cada_reporte_a_quien_corresponde(self):
+    def test_el_menu_ofrece_los_reportes_a_administrador_y_analista(self):
         admin = User.objects.create_superuser('root_rep', 'r@example.com', 'x')
-        self.client.force_login(admin)
-        r = self.client.get(reverse('reporte_transacciones'))
-        self.assertContains(r, reverse('reporte_ganancias'))
-        self.client.force_login(_login_con_rol('u_analista', 'analista'))
-        r = self.client.get(reverse('reporte_transacciones'))
-        self.assertContains(r, reverse('reporte_transacciones'))
-        self.assertNotContains(r, reverse('reporte_ganancias'))
+        for login in (admin, _login_con_rol('u_analista', 'analista')):
+            self.client.force_login(login)
+            r = self.client.get(reverse('reporte_transacciones'))
+            self.assertContains(r, reverse('reporte_ganancias'))
+            self.assertContains(r, reverse('reporte_transacciones'))
+
+    def test_el_menu_no_ofrece_reportes_al_resto(self):
+        for rol in ('cajero', 'usuario_final'):
+            self.client.force_login(_login_con_rol(f'sin_{rol}', rol))
+            self.assertEqual(self.client.get(reverse('reporte_ganancias')).status_code, 403)
 
 
 class PantallaDeTransaccionesTests(BaseReportesTests):
@@ -391,7 +471,10 @@ class ExportacionTests(BaseReportesTests):
     def test_excel_de_ganancias_coincide_con_la_pantalla(self):
         pantalla = self.client.get(reverse('reporte_ganancias')).context['datos']['total']
         libro = self.hojas(self.descargar('reporte_ganancias', 'excel'))
-        self.assertEqual(libro.sheetnames[0], 'Ganancias por período')
+        self.assertEqual(libro.sheetnames, [
+            'Ganancias por período', 'Ganancias por moneda', 'Ganancias por cliente',
+            'Ganancias por tipo de operación', 'Ganancias por modalidad',
+        ])
         for hoja in libro.worksheets:
             ultima = list(hoja.iter_rows(values_only=True))[-1]
             self.assertEqual(ultima[0], 'Total', hoja.title)
@@ -407,6 +490,19 @@ class ExportacionTests(BaseReportesTests):
         filas = list(csv.reader(io.StringIO(texto.lstrip('﻿')), delimiter=';'))
         total = next(f for f in filas if f and f[0] == 'Total')
         self.assertEqual(total, ['Total', '2', '151.500', '2.200'])
+
+    def test_el_excel_trae_la_hoja_por_cliente_con_el_porcentaje(self):
+        libro = self.hojas(self.descargar('reporte_ganancias', 'excel'))
+        filas = list(libro['Ganancias por cliente'].iter_rows(values_only=True))
+        datos = [f for f in filas if f and f[0] and ' · ' in str(f[0])]
+        self.assertEqual([f[0].split(' · ')[0] for f in datos], ['Comercial Uno'])  # todas son de un cliente
+        self.assertEqual(datos[0][3], 2200)
+        self.assertEqual(datos[0][4], '100,0 %')
+
+    def test_el_pdf_y_el_csv_incluyen_las_ganancias_por_cliente(self):
+        csv_texto = self.descargar('reporte_ganancias', 'csv').content.decode('utf-8')
+        self.assertIn('Ganancias por cliente', csv_texto)
+        self.assertIn('Comercial Uno · ', csv_texto)
 
     # ---- Filtros y errores ---------------------------------------------
 

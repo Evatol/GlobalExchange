@@ -24,6 +24,7 @@ from django.db.models.functions import TruncDate, TruncMonth, TruncWeek
 
 from apps.divisas.models import Moneda
 from apps.transacciones.models import Transaccion
+from apps.usuarios.models import Cliente
 
 CERO = Decimal('0')
 ESTADO_QUE_GANA = 'EXITOSA'
@@ -52,6 +53,7 @@ class Filtros:
     moneda_id: int | None = None
     estado: str = ''
     modalidad: str = ''
+    cliente_id: int | None = None
 
     def descripcion(self):
         """Texto legible de los filtros aplicados, para el encabezado de las exportaciones."""
@@ -65,6 +67,9 @@ class Filtros:
         if self.moneda_id:
             moneda = Moneda.objects.filter(pk=self.moneda_id).first()
             partes.append(f'moneda: {moneda.codigo if moneda else self.moneda_id}')
+        if self.cliente_id:
+            cliente = Cliente.objects.filter(pk=self.cliente_id).first()
+            partes.append(f'cliente: {cliente.nombre if cliente else self.cliente_id}')
         if self.estado:
             partes.append(f'estado: {dict(Transaccion.ESTADOS).get(self.estado, self.estado)}')
         if self.modalidad:
@@ -91,6 +96,16 @@ def _opcion(valor, validas, nombre, errores):
     return valor
 
 
+def _entero(texto, mensaje, errores):
+    texto = (texto or '').strip()
+    if not texto:
+        return None
+    if texto.isascii() and texto.isdigit():
+        return int(texto)
+    errores.append(mensaje)
+    return None
+
+
 def leer_filtros(params):
     """``(Filtros, errores)`` a partir de los parámetros de la URL. Un valor inválido
     se ignora y se informa en ``errores`` (no rompe la pantalla); si hay errores el
@@ -101,13 +116,8 @@ def leer_filtros(params):
     if desde and hasta and desde > hasta:
         errores.append('La fecha "desde" no puede ser posterior a la fecha "hasta".')
 
-    moneda_id = None
-    texto_moneda = (params.get('moneda') or '').strip()
-    if texto_moneda:
-        if texto_moneda.isascii() and texto_moneda.isdigit():
-            moneda_id = int(texto_moneda)
-        else:
-            errores.append('La moneda elegida no es válida.')
+    moneda_id = _entero(params.get('moneda'), 'La moneda elegida no es válida.', errores)
+    cliente_id = _entero(params.get('cliente'), 'El cliente elegido no es válido.', errores)
 
     filtros = Filtros(
         desde=desde,
@@ -116,6 +126,7 @@ def leer_filtros(params):
         moneda_id=moneda_id,
         estado=_opcion(params.get('estado'), Transaccion.ESTADOS, 'estado', errores),
         modalidad=_opcion(params.get('modalidad'), MODALIDADES, 'modalidad', errores),
+        cliente_id=cliente_id,
     )
     return filtros, errores
 
@@ -138,6 +149,8 @@ def transacciones_filtradas(filtros, solo_exitosas=False):
         )
     if filtros.modalidad:
         consulta = consulta.filter(modalidad=filtros.modalidad)
+    if filtros.cliente_id:
+        consulta = consulta.filter(cliente_id=filtros.cliente_id)
     if solo_exitosas:
         consulta = consulta.filter(estado=ESTADO_QUE_GANA)
     elif filtros.estado:
@@ -207,7 +220,7 @@ def ganancias(filtros, agrupar='dia'):
     """Reporte de ganancias por comisión de las operaciones ``EXITOSA`` que cumplen los
     filtros. ``agrupar`` es ``'dia'``, ``'semana'`` o ``'mes'``.
 
-    Devuelve ``{'total', 'por_periodo', 'por_moneda', 'por_tipo', 'por_modalidad'}``; cada
+    Devuelve ``{'total', 'por_periodo', 'por_moneda', 'por_cliente', 'por_tipo', 'por_modalidad'}``; cada
     grupo trae ``operaciones``, ``monto`` (operado, en Gs) y ``comision`` (la ganancia, en
     Gs). La suma de la comisión de cualquiera de los desgloses es el total general.
     """
@@ -226,9 +239,26 @@ def ganancias(filtros, agrupar='dia'):
             operaciones=Count('id'), monto=Sum('monto_total'), comision=Sum('monto_comision'),
         ).order_by('periodo')
     )
+    total = _fila(_agregados(consulta))
+    categorias = dict(Cliente.CATEGORIA_CHOICES)
+    clientes = (
+        consulta.order_by().values('cliente_id', 'cliente__nombre', 'cliente__categoria')
+        .annotate(operaciones=Count('id'), monto=Sum('monto_total'), comision=Sum('monto_comision'))
+        .order_by('-comision', 'cliente__nombre')
+    )
     return {
         'agrupar': agrupar,
-        'total': _fila(_agregados(consulta)),
+        'total': total,
+        'por_cliente': [
+            {
+                'cliente_id': f['cliente_id'], 'cliente': f['cliente__nombre'],
+                'categoria': categorias.get(f['cliente__categoria'], f['cliente__categoria']),
+                'operaciones': f['operaciones'], 'monto': f['monto'] or CERO,
+                'comision': f['comision'] or CERO,
+                'porcentaje': porcentaje(f['comision'] or CERO, total['comision']),
+            }
+            for f in clientes
+        ],
         'por_periodo': [
             {'periodo': f['periodo'], 'operaciones': f['operaciones'],
              'monto': f['monto'] or CERO, 'comision': f['comision'] or CERO}
@@ -243,6 +273,13 @@ def ganancias(filtros, agrupar='dia'):
             for f in simple('modalidad')
         ],
     }
+
+
+def porcentaje(parte, total):
+    """Qué porcentaje es ``parte`` de ``total``, con un decimal (0 si el total es 0)."""
+    if not total:
+        return CERO
+    return (Decimal(parte) * 100 / Decimal(total)).quantize(Decimal('0.1'))
 
 
 def etiqueta_periodo(periodo, agrupar):

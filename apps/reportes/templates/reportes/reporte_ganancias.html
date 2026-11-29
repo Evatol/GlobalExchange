@@ -46,6 +46,17 @@
     {% if periodos %}<tfoot><tr class="fw-bold"><td class="ps-3">Total</td><td class="text-end">{{ datos.total.operaciones }}</td><td class="text-end">{{ datos.total.monto|numero }}</td><td class="text-end pe-3">{{ datos.total.comision|numero }}</td></tr></tfoot>{% endif %}
 </table></div></div>
 
+<h2 class="titulo-seccion text-uppercase text-body-secondary fw-semibold mb-2">Ganancias por cliente</h2>
+<p class="small text-body-secondary mb-2">Qué clientes generan la ganancia de la casa. La comisión que paga cada uno depende de su preferencia de tipo de cambio (mayorista 0,5 %, preferencial 1 %, estándar 1,5 %).</p>
+<div class="card bg-body-tertiary mb-4"><div class="table-responsive"><table class="table table-hover align-middle mb-0">
+    <thead><tr class="small text-uppercase text-body-secondary"><th class="ps-3">Cliente</th><th>Categoría</th><th class="text-end">Operaciones</th><th class="text-end">Monto operado (Gs)</th><th class="text-end">Ganancia (Gs)</th><th class="text-end pe-3">% del total</th></tr></thead>
+    <tbody>
+        {% for f in datos.por_cliente %}<tr><td class="ps-3 fw-semibold">{{ f.cliente }}</td><td class="small text-body-secondary">{{ f.categoria }}</td><td class="text-end">{{ f.operaciones }}</td><td class="text-end">{{ f.monto|numero }}</td><td class="text-end fw-semibold">{{ f.comision|numero }}</td><td class="text-end pe-3">{{ f.porcentaje|pct }}</td></tr>
+        {% empty %}<tr><td colspan="6" class="text-center text-body-secondary py-4">No hay operaciones exitosas para los filtros aplicados.</td></tr>{% endfor %}
+    </tbody>
+    {% if datos.por_cliente %}<tfoot><tr class="fw-bold"><td class="ps-3" colspan="2">Total</td><td class="text-end">{{ datos.total.operaciones }}</td><td class="text-end">{{ datos.total.monto|numero }}</td><td class="text-end">{{ datos.total.comision|numero }}</td><td class="text-end pe-3">100,0 %</td></tr></tfoot>{% endif %}
+</table></div></div>
+
 <div class="row g-4 mb-5">
     <div class="col-lg-4">
         <h2 class="titulo-seccion text-uppercase text-body-secondary fw-semibold mb-2">Por moneda</h2>
