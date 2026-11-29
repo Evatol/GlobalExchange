@@ -19,6 +19,7 @@ from . import services
 from .models import AsignacionCajero, Caja, LimiteStock
 from .test_cierre_movimientos import BaseCajaPresencialTests
 from .test_sucursales import _cajero, _login_con_rol, _usuario_negocio
+from .utils_tests import abrir_demo
 
 User = get_user_model()
 
@@ -380,13 +381,16 @@ class LimitesDeLaDemoTests(TestCase):
 
     def test_la_caja_demo_arranca_sin_alertas(self):
         self._seed()
-        self.assertEqual(services.alertas_de_stock(Caja.objects.get(cajero__username='cajero_demo')), [])
+        caja = Caja.objects.get(cajero__username='cajero_demo')
+        abrir_demo(caja)
+        self.assertEqual(services.alertas_de_stock(caja), [])
 
     def test_la_demo_cuenta_la_historia_de_la_alerta(self):
         """Comprar 13 USD baja el stock de dólares por debajo del mínimo (alerta y
         aviso); el cambio de 100 USD por euros lo devuelve a la normalidad."""
         self._seed()
         caja = Caja.objects.get(cajero__username='cajero_demo')
+        abrir_demo(caja)
         cliente = Cliente.objects.get(nombre='Comercial Uno')
         services.registrar_operacion_presencial(
             caja=caja, usuario=caja.cajero, cliente=cliente, tipo='COMPRA',

@@ -1,0 +1,50 @@
+{% extends 'usuarios/base_portal.html' %}
+{% block titulo %}Enviar fondos{% endblock %}
+
+{% block contenido %}
+<div class="row justify-content-center">
+    <div class="col-md-6 col-lg-5">
+        <div class="card bg-body-tertiary">
+            <div class="card-body">
+                <h5 class="card-title mb-1">Enviar fondos a la caja #{{ caja.id }}</h5>
+                <p class="text-body-secondary small">Sucursal {{ caja.sucursal.nombre }} · Cajero {{ caja.cajero.username|default:"sin cajero" }} · Caja {% if caja.estado == 'ABIERTA' %}abierta{% else %}cerrada{% endif %}</p>
+
+                {% if solicitud %}
+                <div class="alert alert-info py-2">
+                    Atendés el pedido de <strong>{{ solicitud.monto|floatformat:"-2g" }} {{ solicitud.moneda.codigo }}</strong>{% if solicitud.nota %} ({{ solicitud.nota }}){% endif %}. Elegí con qué billetes lo cubrís.
+                </div>
+                {% endif %}
+                {% if error %}
+                    <div class="alert alert-danger py-2">{{ error }}</div>
+                {% endif %}
+
+                <form method="post">
+                    {% csrf_token %}
+                    {% if solicitud %}<input type="hidden" name="solicitud" value="{{ solicitud.id }}">{% endif %}
+                    <p class="small text-body-secondary">Cantidad de billetes por denominación. El cajero los cuenta y confirma; hasta entonces no entran al stock de la caja.</p>
+                    {% regroup billetes by moneda.codigo as grupos %}
+                    {% for g in grupos %}
+                        <h6 class="mt-3">{{ g.grouper }}</h6>
+                        {% for b in g.list %}
+                        <div class="row mb-2 align-items-center">
+                            <label class="col-6 col-form-label">{{ b.denominacion|floatformat:"-2" }}</label>
+                            <div class="col-6">
+                                <input type="number" name="envio_{{ b.id }}" class="form-control" min="0" step="1" value="0">
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% empty %}
+                        <p class="text-body-secondary">No hay denominaciones activas. Cargalas en Denominaciones.</p>
+                    {% endfor %}
+                    <div class="mt-3">
+                        <label class="form-label small">Nota (opcional)</label>
+                        <input type="text" name="nota" maxlength="250" class="form-control" value="{{ datos.nota }}">
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100 mt-3">Enviar fondos</button>
+                    <a href="{% url 'gestion_fondos' %}" class="btn btn-link w-100 mt-1">Volver</a>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

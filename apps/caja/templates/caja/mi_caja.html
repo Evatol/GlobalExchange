@@ -27,7 +27,7 @@
 {% endif %}
 
 {% if not caja %}
-    <div class="alert alert-info text-center">No tenés una caja abierta. Pedile al administrador que abra tu caja.</div>
+    <div class="alert alert-info text-center">No tenés una caja abierta. Abrila contando los fondos que te envía el administrador en <a href="{% url 'mis_fondos' %}" class="alert-link">Fondos</a>.</div>
     {% if ultimo_cierre %}
     <h2 class="titulo-seccion text-uppercase text-body-secondary fw-semibold mb-3 mt-4">Tu último cierre</h2>
     <div class="card bg-body-tertiary mb-5">
@@ -38,7 +38,7 @@
     {% endif %}
 {% else %}
 
-    {% include 'caja/_alertas_stock.html' with alertas=balance.alertas %}
+    {% include 'caja/_alertas_stock.html' with alertas=balance.alertas enlace_fondos=1 %}
 
     {# 2. Resumen rápido #}
     <div class="row g-3 mb-5">

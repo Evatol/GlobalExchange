@@ -29,7 +29,8 @@ _ENLACES = {
     'gestion_clientes': ('gestion', ('gestion_clientes', 'cliente_editar')),
     'gestion_cuentas_banco': ('gestion', ('gestion_cuentas_banco', 'cuenta_banco_detalle')),
     'gestion_sucursales': ('gestion', ('gestion_sucursales', 'sucursal_editar')),
-    'gestion_cajas': ('gestion', ('gestion_cajas', 'caja_abrir', 'caja_balance', 'caja_cerrar_admin')),
+    'gestion_cajas': ('gestion', ('gestion_cajas', 'caja_balance', 'caja_cerrar_admin')),
+    'gestion_fondos': ('gestion', ('gestion_fondos', 'caja_enviar_fondos')),
     'gestion_terminales': ('gestion', ('gestion_terminales', 'terminal_editar')),
     'gestion_denominaciones': ('gestion', ('gestion_denominaciones',)),
     'gestion_limites_stock': ('gestion', ('gestion_limites_stock',)),
@@ -37,6 +38,7 @@ _ENLACES = {
     'gestion_roles': ('gestion', ('gestion_roles',)),
     # Barra del cajero (no tiene desplegables: la sección es el propio enlace)
     'mi_caja': ('cajero', ('mi_caja', 'caja_cerrar')),
+    'mis_fondos': ('cajero', ('mis_fondos',)),
     'mostrador': ('cajero', ('mostrador',)),
 }
 

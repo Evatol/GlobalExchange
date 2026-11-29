@@ -4,7 +4,7 @@
 {% block contenido %}
 <div class="mb-4">
     <h1 class="h3 mb-1">Cajas</h1>
-    <p class="text-body-secondary mb-0">Cada caja tiene un cajero responsable y su propio stock de billetes.</p>
+    <p class="text-body-secondary mb-0">Cada caja tiene un cajero responsable y su propio stock de billetes. La caja empieza vacía: el cajero la abre al contar los fondos que le enviás.</p>
 </div>
 
 {% if error %}
@@ -43,9 +43,7 @@
                                 </td>
                                 <td class="text-end text-nowrap">
                                     <a href="{% url 'caja_balance' c.id %}" class="btn btn-sm btn-outline-secondary">Balance</a>
-                                    {% if c.estado != 'ABIERTA' %}
-                                        <a href="{% url 'caja_abrir' c.id %}" class="btn btn-sm btn-outline-primary">Abrir</a>
-                                    {% endif %}
+                                    <a href="{% url 'caja_enviar_fondos' c.id %}" class="btn btn-sm btn-outline-primary">Enviar fondos</a>
                                 </td>
                             </tr>
                             {% empty %}

@@ -11,6 +11,7 @@ from django.test import TestCase
 from apps.caja.models import (
     AsignacionCajero, Billete, Caja, MovimientoBillete, StockBillete, Sucursal, Terminal,
 )
+from apps.caja.utils_tests import abrir_demo
 from apps.facturacion.models import Factura
 from apps.transacciones.models import Transaccion
 from apps.usuarios.management.commands.seed_datos_demo import (
@@ -99,6 +100,8 @@ class SeedIdempotenteTests(TestCase):
 
     def test_cada_terminal_tiene_su_propio_stock(self):
         _sembrar()
+        # la caja demo queda cerrada hasta que el cajero cuenta sus fondos
+        abrir_demo(Caja.objects.get(cajero__username='cajero_demo'))
         cajas = Caja.objects.filter(estado='ABIERTA')
         self.assertGreaterEqual(cajas.count(), 2)  # la caja demo y la terminal
         for caja in cajas:

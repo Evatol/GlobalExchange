@@ -6,9 +6,9 @@ simulado con un medio de pago por cada tipo (efectivo, cuenta, billetera y
 tarjeta de crédito).
 
 Para el módulo de caja: la moneda local (guaraní), las denominaciones de
-billetes, una sucursal con ``cajero_demo`` asignado y su caja abierta con una
-carga inicial de billetes (solo la primera vez: si ya se abrió o cerró, no se
-toca).
+billetes, una sucursal con ``cajero_demo`` asignado y su caja **cerrada y vacía**,
+con un envío de fondos del administrador esperando que el cajero lo cuente para
+abrirla (solo la primera vez: si ya hubo envíos o se abrió, no se toca).
 
 También deja listas las terminales de autoservicio (cada una es una sucursal
 con su propio cajero técnico, su caja abierta y su stock inicial de billetes)
@@ -35,7 +35,7 @@ from django.contrib.auth.models import Group, User
 
 from apps.banco import services as banco
 from apps.banco.models import CuentaBancaria
-from apps.caja import services as caja_services
+from apps.caja import fondos, services as caja_services
 from apps.caja.models import AsignacionCajero, Billete, Caja, LimiteStock, Sucursal, Terminal
 from apps.divisas.models import Moneda, TasaCambio
 from apps.facturacion.models import Factura
@@ -268,7 +268,7 @@ class Command(BaseCommand):
         Crea el login con el grupo del rol cajero (como lo deja la
         sincronización con Keycloak: sin él no se puede asignar a la sucursal,
         RF105), el ``Usuario`` de negocio, la asignación y la caja. La caja se
-        abre con la carga inicial de billetes solo la primera vez: si ya se
+        deja cerrada, con un envío de fondos del administrador, solo la primera vez: si ya se
         abrió (o cerró), no se toca, y por eso correr el comando de nuevo no
         duplica el stock. Devuelve ``(caja, detalle)``.
         """
@@ -287,12 +287,23 @@ class Command(BaseCommand):
             sucursal=sucursal, cajero=cajero,
             defaults={'saldo_inicial': Decimal('0'), 'saldo_actual': Decimal('0')},
         )
-        if caja.fecha_apertura is None:
+        if caja.fecha_apertura is None and not caja.envios_fondos.exists():
+            # La caja empieza vacía y cerrada: el administrador envía el efectivo y el
+            # cajero lo cuenta para abrirla (apps.caja.fondos).
+            admin, _ = Usuario.objects.get_or_create(
+                username='admin_demo',
+                defaults={
+                    'email': 'admin_demo@example.com', 'nombres': 'Admin', 'apellidos': 'Demo',
+                },
+            )
             carga = {
                 b.id: BILLETES_POR_DENOMINACION for b in Billete.objects.filter(estado=True)
             }
-            caja_services.abrir_caja(caja, cajero, carga)
-            detalle = f'abierta con {BILLETES_POR_DENOMINACION} billetes de cada denominación'
+            fondos.enviar_fondos(caja, admin, carga, nota='Fondos iniciales de la demo')
+            detalle = (
+                f'cerrada, con un envío de {BILLETES_POR_DENOMINACION} billetes de cada '
+                f'denominación esperando que el cajero lo cuente'
+            )
         else:
             detalle = f'ya estaba {caja.estado.lower()}'
         return caja, detalle

@@ -1,0 +1,106 @@
+{% extends 'usuarios/base_portal.html' %}
+{% block titulo %}Fondos de caja{% endblock %}
+
+{% block contenido %}
+<div class="mb-4">
+    <h1 class="h3 mb-1">Fondos de caja</h1>
+    <p class="text-body-secondary mb-0">Las cajas empiezan vacías: enviás el efectivo al cajero, él lo cuenta y recién ahí entra a su caja. Si el stock baja del mínimo, el cajero te pide más desde acá.</p>
+</div>
+
+{% for m in messages %}
+    <div class="alert {% if m.tags == 'error' %}alert-danger{% else %}alert-success{% endif %}">{{ m }}</div>
+{% endfor %}
+
+<h2 class="titulo-seccion text-uppercase text-body-secondary fw-semibold mb-3">Pedidos de los cajeros</h2>
+<div class="card bg-body-tertiary mb-5">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr class="small text-uppercase text-body-secondary">
+                    <th class="ps-3">Fecha</th><th>Caja</th><th>Cajero</th><th>Pide</th><th>Nota</th><th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in solicitudes %}
+                <tr>
+                    <td class="ps-3 text-nowrap text-body-secondary">{{ s.fecha_solicitud|date:"d/m/Y H:i" }}</td>
+                    <td>#{{ s.caja_id }} · {{ s.caja.sucursal.nombre }}</td>
+                    <td>{{ s.caja.cajero.username }}</td>
+                    <td class="fw-semibold">{{ s.monto|floatformat:"-2g" }} {{ s.moneda.codigo }}</td>
+                    <td class="text-body-secondary">{{ s.nota|default:"—" }}</td>
+                    <td class="text-end pe-3"><a href="{% url 'caja_enviar_fondos' s.caja_id %}?solicitud={{ s.id }}" class="btn btn-sm btn-primary">Atender</a></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="text-center text-body-secondary py-4">No hay pedidos pendientes.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<h2 class="titulo-seccion text-uppercase text-body-secondary fw-semibold mb-3">Envíos en camino</h2>
+<p class="small text-body-secondary mb-3">Todavía no cuentan como stock: el cajero tiene que contarlos y confirmar.</p>
+<div class="card bg-body-tertiary mb-5">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr class="small text-uppercase text-body-secondary">
+                    <th class="ps-3">Enviado</th><th>Caja</th><th>Cajero</th><th>Billetes</th><th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for e in en_camino %}
+                <tr>
+                    <td class="ps-3 text-nowrap text-body-secondary">{{ e.fecha_envio|date:"d/m/Y H:i" }}</td>
+                    <td>#{{ e.caja_id }} · {{ e.caja.sucursal.nombre }}</td>
+                    <td>{{ e.caja.cajero.username }}</td>
+                    <td>{% include 'caja/_detalle_envio.html' with envio=e %}</td>
+                    <td class="text-end pe-3">
+                        <form method="post" action="{% url 'envio_cancelar' e.id %}" class="d-inline">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Cancelar</button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="text-center text-body-secondary py-4">No hay envíos en camino.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<h2 class="titulo-seccion text-uppercase text-body-secondary fw-semibold mb-3">Historial reciente</h2>
+<div class="card bg-body-tertiary">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr class="small text-uppercase text-body-secondary">
+                    <th class="ps-3">Enviado</th><th>Caja</th><th>Billetes (enviados / contados)</th><th>Recibido</th><th class="pe-3">Resultado</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for e in historial %}
+                <tr>
+                    <td class="ps-3 text-nowrap text-body-secondary">{{ e.fecha_envio|date:"d/m/Y H:i" }}</td>
+                    <td>#{{ e.caja_id }} · {{ e.caja.cajero.username }}</td>
+                    <td>{% include 'caja/_detalle_envio.html' with envio=e contado=1 %}</td>
+                    <td class="text-nowrap text-body-secondary">{{ e.fecha_recepcion|date:"d/m/Y H:i"|default:"—" }}</td>
+                    <td class="pe-3">
+                        {% if e.estado == 'CANCELADO' %}
+                            <span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis">cancelado</span>
+                        {% elif e.con_diferencia %}
+                            <span class="badge rounded-pill bg-danger-subtle text-danger-emphasis">con diferencia</span>
+                        {% else %}
+                            <span class="badge rounded-pill bg-success-subtle text-success-emphasis">recibido sin diferencia</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="text-center text-body-secondary py-4">Todavía no se enviaron fondos.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

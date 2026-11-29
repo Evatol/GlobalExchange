@@ -1116,17 +1116,27 @@ class SeedDatosDemoTests(TestCase):
         usuario = Usuario.objects.get(username='otro_demo')
         self.assertIn(Cliente.objects.get(nombre='Comercial Uno'), usuario.clientes.all())
 
-    def test_deja_la_caja_del_cajero_demo_abierta_con_billetes(self):
-        from apps.caja.models import AsignacionCajero, Billete, Caja, StockBillete
+    def test_deja_la_caja_del_cajero_demo_cerrada_con_un_envio_de_fondos(self):
+        from apps.caja.models import AsignacionCajero, Billete, Caja, EnvioFondos, StockBillete
+        from apps.caja.utils_tests import abrir_demo
 
         call_command('seed_datos_demo', stdout=StringIO())
 
         cajero = Usuario.objects.get(username='cajero_demo')
         self.assertTrue(AsignacionCajero.objects.filter(usuario=cajero, estado=True).exists())
         caja = Caja.objects.get(cajero=cajero)
+        # la caja no queda abierta ni con billetes: el administrador envía y el cajero cuenta
+        self.assertEqual(caja.estado, 'CERRADA')
+        self.assertIsNone(caja.fecha_apertura)
+        self.assertFalse(StockBillete.objects.filter(caja=caja).exists())
+        envio = caja.envios_fondos.get()
+        self.assertEqual(envio.estado, EnvioFondos.ENVIADO)
+        self.assertEqual(envio.enviado_por.username, 'admin_demo')
+
+        # al contar el envío se abre la caja con un tipo de billete de cada denominación
+        abrir_demo(caja)
+        caja.refresh_from_db()
         self.assertEqual(caja.estado, 'ABIERTA')
-        self.assertIsNotNone(caja.fecha_apertura)
-        # un tipo de billete de cada denominación de cada moneda, con su stock
         self.assertEqual(StockBillete.objects.filter(caja=caja).count(), Billete.objects.count())
         self.assertTrue(StockBillete.objects.filter(caja=caja, cantidad=10).exists())
 
@@ -1135,29 +1145,38 @@ class SeedDatosDemoTests(TestCase):
         denominaciones y el efectivo."""
         from apps.caja import services as caja_services
         from apps.caja.models import Caja
+        from apps.caja.utils_tests import abrir_demo
 
         call_command('seed_datos_demo', stdout=StringIO())
         caja = Caja.objects.get(cajero__username='cajero_demo')
+        abrir_demo(caja)
         transaccion = caja_services.registrar_operacion_presencial(
             caja=caja, usuario=caja.cajero, cliente=Cliente.objects.get(nombre='Comercial Uno'),
             tipo='COMPRA', moneda_codigo='USD', cantidad=Decimal('13'),
         )
         self.assertEqual(transaccion.estado, 'EXITOSA')
 
-    def test_repetir_el_seed_no_vuelve_a_cargar_billetes_ni_reabre_la_caja(self):
+    def test_repetir_el_seed_no_vuelve_a_enviar_fondos_ni_reabre_la_caja(self):
         from apps.caja import services as caja_services
-        from apps.caja.models import Caja, MovimientoBillete
+        from apps.caja.models import Caja, EnvioFondos, MovimientoBillete
+        from apps.caja.utils_tests import abrir_demo
 
         call_command('seed_datos_demo', stdout=StringIO())
+        call_command('seed_datos_demo', stdout=StringIO())
+        self.assertEqual(EnvioFondos.objects.count(), 1)  # no manda otro envío
+
+        caja = Caja.objects.get(cajero__username='cajero_demo')
+        abrir_demo(caja)
         movimientos = MovimientoBillete.objects.count()
         call_command('seed_datos_demo', stdout=StringIO())
         self.assertEqual(MovimientoBillete.objects.count(), movimientos)  # no recarga
+        self.assertEqual(EnvioFondos.objects.count(), 1)
 
-        caja = Caja.objects.get(cajero__username='cajero_demo')
         caja_services.cerrar_caja(caja, caja.cajero)
         call_command('seed_datos_demo', stdout=StringIO())
         caja.refresh_from_db()
         self.assertEqual(caja.estado, 'CERRADA')  # lo que pasó en la demo no se pisa
+        self.assertEqual(EnvioFondos.objects.count(), 1)
 
     def test_operar_no_ofrece_el_guarani(self):
         from django.contrib.auth.models import Group

@@ -165,9 +165,10 @@ class ApiBilletesTests(BaseBilletesTests):
         self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('caja abierta', str(r.data))
 
-    def test_administrador_crea_caja_y_la_abre_con_carga_inicial(self):
+    def test_administrador_crea_caja_y_queda_cerrada_y_vacia(self):
+        """La caja no se abre desde el administrador: nace cerrada y sin billetes, y la
+        abre el cajero al contar los fondos que le envían (apps.caja.fondos)."""
         admin = _login_con_rol('admin1', 'administrador')
-        _usuario_negocio('admin1')  # quien abre la caja queda en los movimientos
         self.client.force_login(admin)
         nueva = Sucursal.objects.create(nombre='Norte', direccion='Luque')
         cajero3 = _cajero('caj3')
@@ -177,15 +178,12 @@ class ApiBilletesTests(BaseBilletesTests):
             reverse('caja-list'), {'sucursal': nueva.id, 'cajero': cajero3.id}, format='json'
         )
         self.assertEqual(r.status_code, status.HTTP_201_CREATED)
+        caja = Caja.objects.get(cajero=cajero3)
+        self.assertEqual(caja.estado, 'CERRADA')
+        self.assertFalse(StockBillete.objects.filter(caja=caja).exists())
+        with self.assertRaises(Exception):
+            reverse('caja-abrir', args=[caja.id])  # ya no existe la apertura por el administrador
 
-        r = self.client.post(
-            reverse('caja-abrir', args=[r.data['id']]),
-            {'carga_inicial': {str(self.b100.id): 3}},
-            format='json',
-        )
-        self.assertEqual(r.status_code, status.HTTP_200_OK)
-        self.assertEqual(r.data['estado'], 'ABIERTA')
-        self.assertEqual(self.stock(Caja.objects.get(cajero=cajero3), self.b100), 3)
 
 class PantallasBilletesTests(BaseBilletesTests):
     def _admin(self):
@@ -240,7 +238,7 @@ class PantallasBilletesTests(BaseBilletesTests):
         self.b50.refresh_from_db()
         self.assertFalse(self.b50.estado)
 
-    def test_admin_crea_caja_y_la_abre_desde_las_pantallas(self):
+    def test_admin_crea_caja_desde_las_pantallas_y_queda_cerrada(self):
         self._admin()
         nueva = Sucursal.objects.create(nombre='Norte', direccion='Luque')
         cajero3 = _cajero('caj3')
@@ -250,37 +248,8 @@ class PantallasBilletesTests(BaseBilletesTests):
         self.assertEqual(r.status_code, status.HTTP_302_FOUND)
         caja = Caja.objects.get(cajero=cajero3)
         self.assertEqual(caja.estado, 'CERRADA')
-
-        r = self.client.post(
-            reverse('caja_abrir', args=[caja.id]),
-            {f'carga_{self.b100.id}': '3', f'carga_{self.b50.id}': '0'},
-        )
-        self.assertEqual(r.status_code, status.HTTP_302_FOUND)
-        caja.refresh_from_db()
-        self.assertEqual(caja.estado, 'ABIERTA')
-        self.assertEqual(self.stock(caja, self.b100), 3)
-
-    def test_abrir_caja_sin_cargar_billetes(self):
-        self._admin()
-        caja = self._caja_cerrada()
-        r = self.client.post(
-            reverse('caja_abrir', args=[caja.id]),
-            {f'carga_{self.b100.id}': '0', f'carga_{self.b50.id}': ''},
-        )
-        self.assertEqual(r.status_code, status.HTTP_302_FOUND)
-        caja.refresh_from_db()
-        self.assertEqual(caja.estado, 'ABIERTA')
-
-    def test_abrir_caja_con_texto_no_numerico_muestra_error(self):
-        self._admin()
-        caja = self._caja_cerrada()
-        r = self.client.post(
-            reverse('caja_abrir', args=[caja.id]), {f'carga_{self.b100.id}': 'abc'}
-        )
-        self.assertEqual(r.status_code, status.HTTP_200_OK)
-        self.assertContains(r, 'números enteros')
-        caja.refresh_from_db()
-        self.assertEqual(caja.estado, 'CERRADA')
+        r = self.client.get(reverse('gestion_cajas'))
+        self.assertContains(r, reverse('caja_enviar_fondos', args=[caja.id]))
 
     # ---- cajero -----------------------------------------------------------
 

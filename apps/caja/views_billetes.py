@@ -23,7 +23,6 @@ from apps.usuarios.permissions import (
 from . import services
 from .models import Arqueo, Billete, Caja, CierreCaja, LimiteStock, MovimientoBillete
 from .serializers_billetes import (
-    AbrirCajaSerializer,
     ArqueoEntradaSerializer,
     ArqueoSerializer,
     BilleteSerializer,
@@ -134,7 +133,9 @@ class CajaViewSet(
     Sin DELETE (una caja tiene historial). Filtros: ``?sucursal=``, ``?estado=``
     (ABIERTA/CERRADA).
 
-    * ``POST .../cajas/<id>/abrir/``  -> ``{"carga_inicial": {"<billete_id>": n}}``
+    La caja no la abre el administrador: la abre el cajero al contar los fondos que le
+    envían (ver ``apps.caja.fondos``).
+
     * ``GET  .../cajas/<id>/inventario/`` -> inventario de esa caja por moneda.
     * ``GET  .../cajas/<id>/balance/`` -> balance de la sesión (E4-100).
     * ``POST .../cajas/<id>/cerrar/`` -> cierra la caja; ``{"contados": {...}}``
@@ -155,19 +156,6 @@ class CajaViewSet(
         if params.get('estado'):
             queryset = queryset.filter(estado=params['estado'].upper())
         return queryset
-
-    @action(detail=True, methods=['post'])
-    def abrir(self, request, pk=None):
-        caja = self.get_object()
-        entrada = AbrirCajaSerializer(data=request.data)
-        entrada.is_valid(raise_exception=True)
-        try:
-            caja = services.abrir_caja(
-                caja, _usuario_actual(request), entrada.validated_data['carga_inicial']
-            )
-        except DjangoValidationError as exc:
-            return Response(_errores(exc), status=status.HTTP_400_BAD_REQUEST)
-        return Response(self.get_serializer(caja).data)
 
     @action(detail=True, methods=['get'])
     def inventario(self, request, pk=None):
