@@ -121,6 +121,7 @@ if [ "$CARGAR_DATOS" = "si" ]; then
     # Idempotente: crea las terminales con su caja abierta y su stock inicial,
     # y las facturas de ejemplo, solo la primera vez.
     compose exec -T web python manage.py seed_datos_demo
+    compose exec -T web python manage.py seed_reportes_demo
 else
     echo "   Omitidos (--sin-datos)."
 fi

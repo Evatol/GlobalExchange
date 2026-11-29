@@ -141,6 +141,7 @@ class SmokeTestTests(TestCase):
         self.assertFalse(fallo, salida)
         self.assertNotIn('FALLA', salida)
         self.assertIn('OK Facturación, PDF', salida)
+        self.assertIn('OK Reportes', salida)
         self.assertIn('OK Terminal, stock', salida)
 
     def test_sin_datos_detecta_que_faltan_facturas_y_terminales(self):

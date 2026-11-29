@@ -25,6 +25,9 @@ _ENLACES = {
     'pantalla-publica': ('divisas', ('pantalla-publica',)),
     'gestion_cotizaciones': ('divisas', ('gestion_cotizaciones', 'cotizacion_editar')),
     'gestion_monedas': ('divisas', ('gestion_monedas', 'moneda_editar')),
+    # Reportes
+    'reporte_transacciones': ('reportes', ('reporte_transacciones',)),
+    'reporte_ganancias': ('reportes', ('reporte_ganancias',)),
     # Gestión
     'gestion_clientes': ('gestion', ('gestion_clientes', 'cliente_editar')),
     'gestion_cuentas_banco': ('gestion', ('gestion_cuentas_banco', 'cuenta_banco_detalle')),

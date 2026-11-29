@@ -37,7 +37,7 @@ class Falla(Exception):
 
 class Command(BaseCommand):
     help = (
-        'Comprueba que la base, las pantallas de facturación y de caja, el PDF '
+        'Comprueba que la base, las pantallas de facturación y de caja, los reportes, el PDF '
         'de una factura y las terminales funcionan. Falla con código 1 si algo no.'
     )
 
@@ -109,6 +109,16 @@ class Command(BaseCommand):
                 pantalla('gestion_cajas')
                 return 'sucursales y cajas responden'
 
+            def reportes():
+                pantalla('reporte_transacciones')
+                pantalla('reporte_ganancias')
+                respuesta = cliente.get(
+                    reverse('reporte_ganancias'), {'formato': 'pdf'}, secure=True
+                )
+                if respuesta.status_code != 200 or not respuesta.content.startswith(b'%PDF'):
+                    raise Falla('el reporte de ganancias no se pudo descargar en PDF')
+                return 'transacciones y ganancias responden y el PDF se genera'
+
             def terminales():
                 sin_billetes = []
                 for nombre, _direccion, _usuario in TERMINALES:
@@ -131,6 +141,7 @@ class Command(BaseCommand):
             comprobar('Base de datos', base_de_datos)
             comprobar('Facturación, listado', listado_de_facturas)
             comprobar('Caja', pantallas_de_caja)
+            comprobar('Reportes', reportes)
             if exige_datos:
                 comprobar('Facturación, datos', facturas_emitidas)
                 comprobar('Facturación, PDF', pdf_de_una_factura)

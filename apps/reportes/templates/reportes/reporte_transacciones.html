@@ -1,0 +1,119 @@
+{% extends 'usuarios/base_portal.html' %}
+{% load reportes_formato %}
+{% block titulo %}Reporte de transacciones{% endblock %}
+
+{% block contenido %}
+<div class="mb-4">
+    <h1 class="h3 mb-1">Reporte de transacciones</h1>
+    <p class="text-body-secondary mb-0">Todas las operaciones de la casa de cambio, con totales y descarga en PDF, Excel o CSV. Los montos y comisiones suman solo las operaciones exitosas.</p>
+</div>
+
+<div class="card bg-body-tertiary mb-4">
+    <div class="card-body">
+        {% url 'reporte_transacciones' as url_limpiar %}
+        {% include 'reportes/_filtros.html' with con_estado=True url_limpiar=url_limpiar %}
+    </div>
+</div>
+
+{% for e in errores %}<div class="alert alert-danger py-2">{{ e }}</div>{% endfor %}
+
+{% if not errores %}
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3"><div class="card bg-body-tertiary h-100"><div class="card-body">
+        <div class="small text-body-secondary">Operaciones</div>
+        <div class="fs-4 fw-semibold">{{ resumen.total.operaciones }}</div>
+        <div class="small text-body-secondary">{{ resumen.total.exitosas }} exitosas</div>
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card bg-body-tertiary h-100"><div class="card-body">
+        <div class="small text-body-secondary">Monto operado (Gs)</div>
+        <div class="fs-4 fw-semibold">{{ resumen.total.monto|numero }}</div>
+        <div class="small text-body-secondary">solo exitosas</div>
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card bg-body-tertiary h-100"><div class="card-body">
+        <div class="small text-body-secondary">Comisión cobrada (Gs)</div>
+        <div class="fs-4 fw-semibold text-success">{{ resumen.total.comision|numero }}</div>
+        <div class="small text-body-secondary">solo exitosas</div>
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card bg-body-tertiary h-100"><div class="card-body">
+        <div class="small text-body-secondary">Por estado</div>
+        {% for e in resumen.por_estado %}<div class="small d-flex justify-content-between"><span>{{ e.etiqueta }}</span><strong>{{ e.operaciones }}</strong></div>{% empty %}<div class="small text-body-secondary">—</div>{% endfor %}
+    </div></div></div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <h2 class="titulo-seccion text-uppercase text-body-secondary fw-semibold mb-2">Por tipo</h2>
+        <div class="card bg-body-tertiary"><div class="table-responsive"><table class="table table-sm align-middle mb-0">
+            <thead><tr class="small text-uppercase text-body-secondary"><th class="ps-3">Tipo</th><th class="text-end">Oper.</th><th class="text-end">Monto (Gs)</th><th class="text-end pe-3">Comisión (Gs)</th></tr></thead>
+            <tbody>
+                {% for f in resumen.por_tipo %}<tr><td class="ps-3">{{ f.etiqueta }}</td><td class="text-end">{{ f.operaciones }}</td><td class="text-end">{{ f.monto|numero }}</td><td class="text-end pe-3">{{ f.comision|numero }}</td></tr>
+                {% empty %}<tr><td colspan="4" class="text-center text-body-secondary py-3">Sin datos.</td></tr>{% endfor %}
+            </tbody>
+        </table></div></div>
+    </div>
+    <div class="col-lg-6">
+        <h2 class="titulo-seccion text-uppercase text-body-secondary fw-semibold mb-2">Por moneda</h2>
+        <div class="card bg-body-tertiary"><div class="table-responsive"><table class="table table-sm align-middle mb-0">
+            <thead><tr class="small text-uppercase text-body-secondary"><th class="ps-3">Moneda</th><th class="text-end">Oper.</th><th class="text-end">Monto (Gs)</th><th class="text-end pe-3">Comisión (Gs)</th></tr></thead>
+            <tbody>
+                {% for f in resumen.por_moneda %}<tr><td class="ps-3 fw-semibold">{{ f.moneda }}</td><td class="text-end">{{ f.operaciones }}</td><td class="text-end">{{ f.monto|numero }}</td><td class="text-end pe-3">{{ f.comision|numero }}</td></tr>
+                {% empty %}<tr><td colspan="4" class="text-center text-body-secondary py-3">Sin datos.</td></tr>{% endfor %}
+            </tbody>
+        </table></div></div>
+    </div>
+</div>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+    <h2 class="titulo-seccion text-uppercase text-body-secondary fw-semibold mb-0">Detalle ({{ pagina.paginator.count }})</h2>
+    {% include 'reportes/_descargas.html' %}
+</div>
+<div class="card bg-body-tertiary mb-3">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr class="small text-uppercase text-body-secondary">
+                    <th class="ps-3">#</th><th>Fecha</th><th>Cliente</th><th>Tipo</th><th>Moneda</th>
+                    <th class="text-end">Cantidad</th><th class="text-end">Tasa</th>
+                    <th class="text-end">Comisión (Gs)</th><th class="text-end">Total (Gs)</th><th>Modalidad</th><th class="pe-3">Estado</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for t in pagina %}
+                <tr>
+                    <td class="ps-3 text-body-secondary">{{ t.id }}</td>
+                    <td class="text-nowrap">{{ t.fecha_hora|date:"d/m/Y H:i" }}</td>
+                    <td>{{ t.cliente.nombre }}</td>
+                    <td>{{ t.get_tipo_display }}</td>
+                    <td class="text-nowrap fw-semibold">{{ t.moneda.codigo }}{% if t.moneda_destino %} → {{ t.moneda_destino.codigo }}{% endif %}</td>
+                    <td class="text-end">{{ t.cantidad|numero }}</td>
+                    <td class="text-end">{{ t.tasa_cambio|numero }}</td>
+                    <td class="text-end">{{ t.monto_comision|numero }}</td>
+                    <td class="text-end">{{ t.monto_total|numero }}</td>
+                    <td class="small">{{ t.modalidad|title }}</td>
+                    <td class="pe-3">
+                        {% if t.estado == 'EXITOSA' %}<span class="badge rounded-pill bg-success-subtle text-success-emphasis">{{ t.get_estado_display }}</span>
+                        {% elif t.estado == 'PENDIENTE' %}<span class="badge rounded-pill bg-warning-subtle text-warning-emphasis">{{ t.get_estado_display }}</span>
+                        {% elif t.estado == 'PENDIENTE_PAGO' or t.estado == 'PAGADO' %}<span class="badge rounded-pill bg-info-subtle text-info-emphasis">{{ t.get_estado_display }}</span>
+                        {% elif t.estado == 'CANCELADA' or t.estado == 'ANULADA' %}<span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis">{{ t.get_estado_display }}</span>
+                        {% else %}<span class="badge rounded-pill bg-danger-subtle text-danger-emphasis">{{ t.get_estado_display }}</span>{% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="11" class="text-center text-body-secondary py-4">No hay transacciones para los filtros aplicados.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if pagina.paginator.num_pages > 1 %}
+<nav aria-label="Páginas" class="mb-5">
+    <ul class="pagination pagination-sm justify-content-center">
+        {% if pagina.has_previous %}<li class="page-item"><a class="page-link" href="?{% if query_filtros %}{{ query_filtros }}&{% endif %}page={{ pagina.previous_page_number }}">Anterior</a></li>{% endif %}
+        <li class="page-item disabled"><span class="page-link">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span></li>
+        {% if pagina.has_next %}<li class="page-item"><a class="page-link" href="?{% if query_filtros %}{{ query_filtros }}&{% endif %}page={{ pagina.next_page_number }}">Siguiente</a></li>{% endif %}
+    </ul>
+</nav>
+{% endif %}
+{% endif %}
+{% endblock %}

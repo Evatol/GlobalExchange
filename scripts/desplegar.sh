@@ -245,6 +245,7 @@ cargar_demo() {
     if [ "$DEMO" = "true" ]; then
         # Idempotente: terminales con su caja y stock, clientes, cotizaciones y facturas de ejemplo.
         compose exec -T web python manage.py seed_datos_demo
+        compose exec -T web python manage.py seed_reportes_demo
     else
         echo "   Omitidos (--sin-demo): el sistema queda sin usuarios ni datos."
     fi

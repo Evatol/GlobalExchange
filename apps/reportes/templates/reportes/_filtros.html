@@ -1,0 +1,57 @@
+{% comment %}
+Formulario de filtros compartido por los reportes. Espera ``filtros``, ``monedas``, ``tipos``,
+``estados``, ``modalidades``; ``con_estado`` muestra el filtro de estado y ``agrupaciones`` /
+``agrupar`` el selector de período (solo el reporte de ganancias).
+{% endcomment %}
+<form method="get" class="row g-3 align-items-end">
+    <div class="col-6 col-md-3 col-xl-2">
+        <label class="form-label small">Desde</label>
+        <input type="date" name="fecha_desde" class="form-control" value="{{ filtros.fecha_desde }}">
+    </div>
+    <div class="col-6 col-md-3 col-xl-2">
+        <label class="form-label small">Hasta</label>
+        <input type="date" name="fecha_hasta" class="form-control" value="{{ filtros.fecha_hasta }}">
+    </div>
+    <div class="col-6 col-md-3 col-xl-2">
+        <label class="form-label small">Tipo</label>
+        <select name="tipo" class="form-select">
+            <option value="">Todos</option>
+            {% for valor, etiqueta in tipos %}<option value="{{ valor }}" {% if filtros.tipo == valor %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="col-6 col-md-3 col-xl-2">
+        <label class="form-label small">Moneda</label>
+        <select name="moneda" class="form-select">
+            <option value="">Todas</option>
+            {% for m in monedas %}<option value="{{ m.id }}" {% if filtros.moneda == m.id|stringformat:"s" %}selected{% endif %}>{{ m.codigo }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="col-6 col-md-3 col-xl-2">
+        <label class="form-label small">Modalidad</label>
+        <select name="modalidad" class="form-select">
+            <option value="">Todas</option>
+            {% for valor, etiqueta in modalidades %}<option value="{{ valor }}" {% if filtros.modalidad == valor %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}
+        </select>
+    </div>
+    {% if con_estado %}
+    <div class="col-6 col-md-3 col-xl-2">
+        <label class="form-label small">Estado</label>
+        <select name="estado" class="form-select">
+            <option value="">Todos</option>
+            {% for valor, etiqueta in estados %}<option value="{{ valor }}" {% if filtros.estado == valor %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}
+        </select>
+    </div>
+    {% endif %}
+    {% if agrupaciones %}
+    <div class="col-6 col-md-3 col-xl-2">
+        <label class="form-label small">Agrupar</label>
+        <select name="agrupar" class="form-select">
+            {% for valor, etiqueta in agrupaciones %}<option value="{{ valor }}" {% if agrupar == valor %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}
+        </select>
+    </div>
+    {% endif %}
+    <div class="col-12 col-md-auto d-flex gap-2">
+        <button type="submit" class="btn btn-primary">Filtrar</button>
+        <a href="{{ url_limpiar }}" class="btn btn-outline-secondary">Limpiar</a>
+    </div>
+</form>
