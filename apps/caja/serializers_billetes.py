@@ -120,10 +120,6 @@ def _cantidades():
     )
 
 
-class AbrirCajaSerializer(serializers.Serializer):
-    carga_inicial = _cantidades()
-
-
 class OperacionPreviewSerializer(serializers.Serializer):
     documento = serializers.CharField()
     tipo = serializers.ChoiceField(choices=TIPOS_OPERACION)

@@ -68,6 +68,7 @@ representa). El selector de cliente solo aparece si la vista pasa ``mis_clientes
                         <li><h6 class="dropdown-header">Caja y sucursales</h6></li>
                         <li><a class="dropdown-item {% if nav_item == 'gestion_sucursales' %}active{% endif %}" href="{% url 'gestion_sucursales' %}"><i class="bi bi-building me-2"></i>Sucursales</a></li>
                         <li><a class="dropdown-item {% if nav_item == 'gestion_cajas' %}active{% endif %}" href="{% url 'gestion_cajas' %}"><i class="bi bi-safe me-2"></i>Cajas</a></li>
+                        <li><a class="dropdown-item {% if nav_item == 'gestion_fondos' %}active{% endif %}" href="{% url 'gestion_fondos' %}"><i class="bi bi-cash-stack me-2"></i>Fondos de caja</a></li>
                         <li><a class="dropdown-item {% if nav_item == 'gestion_terminales' %}active{% endif %}" href="{% url 'gestion_terminales' %}"><i class="bi bi-display me-2"></i>Terminales</a></li>
                         <li><a class="dropdown-item {% if nav_item == 'gestion_denominaciones' %}active{% endif %}" href="{% url 'gestion_denominaciones' %}"><i class="bi bi-cash me-2"></i>Denominaciones</a></li>
                         <li><a class="dropdown-item {% if nav_item == 'gestion_limites_stock' %}active{% endif %}" href="{% url 'gestion_limites_stock' %}"><i class="bi bi-box-seam me-2"></i>Límites de Stock</a></li>

@@ -5,5 +5,6 @@ una por cada moneda cuyo stock llegó o pasó el mínimo (BAJO) o el máximo (AL
 {% for a in alertas %}
 <div class="alert {% if a.nivel == 'BAJO' %}alert-danger{% else %}alert-warning{% endif %} py-2">
     <strong>Stock {% if a.nivel == 'BAJO' %}bajo{% else %}alto{% endif %} de {{ a.moneda }}:</strong> {{ a.mensaje }}
+    {% if a.nivel == 'BAJO' and enlace_fondos %}<a href="{% url 'mis_fondos' %}" class="alert-link ms-1">Solicitar fondos</a>{% endif %}
 </div>
 {% endfor %}

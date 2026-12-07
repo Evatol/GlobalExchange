@@ -235,10 +235,10 @@ def alertas_de_stock(caja, moneda_ids=None):
     return alertas
 
 
-def _destinatarios_de_alerta(caja):
-    """``Usuario`` que reciben el aviso: los administradores y el cajero de la caja.
-    Quien todavía no tiene su ``Usuario`` de negocio (se crea en el primer login)
-    no recibe nada: no hay a quién asociarle la notificación."""
+def administradores():
+    """``Usuario`` de negocio de los administradores (grupo ``administrador`` o
+    superusuario). Quien todavía no tiene su ``Usuario`` de negocio (se crea en
+    el primer login) no aparece: no hay a quién asociarle una notificación."""
     from django.contrib.auth.models import User
     from django.db.models import Q
 
@@ -246,9 +246,15 @@ def _destinatarios_de_alerta(caja):
         User.objects.filter(Q(is_superuser=True) | Q(groups__name='administrador'))
         .values_list('username', flat=True)
     )
-    if caja.cajero_id:
-        usernames.add(caja.cajero.username)
     return list(Usuario.objects.filter(username__in=usernames))
+
+
+def _destinatarios_de_alerta(caja):
+    """``Usuario`` que reciben el aviso: los administradores y el cajero de la caja."""
+    destinatarios = administradores()
+    if caja.cajero_id and all(u.pk != caja.cajero_id for u in destinatarios):
+        destinatarios.append(caja.cajero)
+    return destinatarios
 
 
 def _notificar_alertas_nuevas(caja, antes, despues):
@@ -273,10 +279,14 @@ def _notificar_alertas_nuevas(caja, antes, despues):
     for alerta in nuevas:
         estado = 'bajo' if alerta['nivel'] == LimiteStock.NIVEL_BAJO else 'alto'
         for usuario in destinatarios:
+            mensaje = f'{donde}: {alerta["mensaje"]}'
+            if alerta['nivel'] == LimiteStock.NIVEL_BAJO and usuario.pk == caja.cajero_id:
+                # El cajero que opera la caja es quien pide más efectivo al administrador.
+                mensaje += ' Solicitá más fondos al administrador desde la sección Fondos.'
             Notificaciones.objects.create(
                 usuario=usuario,
                 titulo=f'Stock de billetes {estado}: {alerta["moneda"]}',
-                mensaje=f'{donde}: {alerta["mensaje"]}',
+                mensaje=mensaje,
                 tipo='stock_billetes',
             )
 

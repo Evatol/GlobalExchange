@@ -17,9 +17,10 @@ from apps.usuarios import sesion
 from apps.usuarios.models import Cliente
 from apps.usuarios.permissions import es_cajero
 
-from . import services
+from . import fondos, services
 from .models import (
-    Arqueo, AsignacionCajero, Billete, Caja, CierreCaja, LimiteStock, MovimientoBillete,
+    Arqueo, AsignacionCajero, Billete, Caja, CierreCaja, EnvioFondos, LimiteStock,
+    MovimientoBillete, SolicitudFondos,
 )
 from .serializers_billetes import BilleteSerializer, CajaSerializer
 from .views import _entero, _errores, _solo_administrador
@@ -126,34 +127,90 @@ def gestion_cajas_view(request):
 
 
 @login_required
-def caja_abrir_view(request, pk):
-    """Abre una caja con su carga inicial de billetes por denominación."""
+def gestion_fondos_view(request):
+    """Bandeja del administrador: pedidos de fondos de los cajeros, envíos en camino
+    y el historial reciente, con las diferencias que los cajeros registraron al contar."""
     _solo_administrador(request)
-    caja = Caja.objects.filter(terminal__isnull=True).select_related(
+    envios = EnvioFondos.objects.select_related(
+        'caja__sucursal', 'caja__cajero', 'enviado_por', 'recibido_por'
+    ).prefetch_related('detalles__billete__moneda')
+    context = {
+        'usuario': request.user,
+        'solicitudes': SolicitudFondos.objects.filter(
+            estado=SolicitudFondos.PENDIENTE
+        ).select_related('caja__sucursal', 'caja__cajero', 'moneda'),
+        'en_camino': envios.filter(estado=EnvioFondos.ENVIADO).order_by('fecha_envio'),
+        'historial': envios.exclude(estado=EnvioFondos.ENVIADO)[:15],
+    }
+    return render(request, 'caja/gestion_fondos.html', context)
+
+
+@login_required
+def caja_enviar_fondos_view(request, pk):
+    """El administrador envía efectivo a la caja de un cajero, por denominación. Con
+    ``?solicitud=<id>`` responde a un pedido (solo billetes de esa moneda). El stock de
+    la caja no cambia hasta que el cajero cuente los billetes y confirme."""
+    _solo_administrador(request)
+    caja = Caja.objects.filter(terminal__isnull=True, pk=pk).select_related(
         'sucursal', 'cajero'
-    ).filter(pk=pk).first()
+    ).first()
     if caja is None:
         return redirect('gestion_cajas')
+
+    solicitud = SolicitudFondos.objects.filter(
+        pk=_entero(request.POST.get('solicitud') or request.GET.get('solicitud')),
+        caja=caja, estado=SolicitudFondos.PENDIENTE,
+    ).select_related('moneda').first()
 
     error = None
     if request.method == 'POST':
         try:
-            carga = _leer_cantidades(request.POST, 'carga_')
-            # El formulario manda todas las denominaciones (muchas en 0); los
-            # ceros se descartan porque el service rechaza una carga vacía.
-            carga = {billete_id: n for billete_id, n in carga.items() if n > 0}
-            services.abrir_caja(caja, sesion.usuario_negocio(request), carga)
-            return redirect('gestion_cajas')
+            cantidades = {
+                billete_id: n for billete_id, n in _leer_cantidades(request.POST, 'envio_').items()
+                if n > 0
+            }
+            fondos.enviar_fondos(
+                caja, sesion.usuario_negocio(request), cantidades,
+                solicitud=solicitud, nota=request.POST.get('nota', ''),
+            )
         except DjangoValidationError as exc:
             error = ' '.join(exc.messages)
+        else:
+            messages.success(
+                request,
+                f'Fondos enviados a la caja #{caja.pk}. El cajero tiene que contarlos y '
+                f'confirmar la recepción para que entren al stock.',
+            )
+            return redirect('gestion_fondos')
 
-    context = {
+    billetes = Billete.objects.filter(estado=True).select_related('moneda')
+    if solicitud is not None:
+        billetes = billetes.filter(moneda=solicitud.moneda)
+    return render(request, 'caja/caja_enviar_fondos.html', {
         'usuario': request.user,
         'caja': caja,
-        'billetes': Billete.objects.filter(estado=True).select_related('moneda'),
+        'solicitud': solicitud,
+        'billetes': billetes,
+        'datos': request.POST,
         'error': error,
-    }
-    return render(request, 'caja/caja_abrir.html', context)
+    })
+
+
+@login_required
+@require_POST
+def envio_cancelar_view(request, pk):
+    """El administrador anula un envío que el cajero todavía no recibió."""
+    _solo_administrador(request)
+    envio = EnvioFondos.objects.filter(pk=pk).first()
+    if envio is None:
+        return redirect('gestion_fondos')
+    try:
+        fondos.cancelar_envio(envio, sesion.usuario_negocio(request))
+    except DjangoValidationError as exc:
+        messages.error(request, ' '.join(exc.messages))
+    else:
+        messages.success(request, f'Envío #{envio.pk} cancelado.')
+    return redirect('gestion_fondos')
 
 
 def _limite_o_none(texto):
@@ -298,7 +355,7 @@ def mostrador_view(request):
     error, vista_previa = None, None
     datos = request.POST if request.method == 'POST' else {}
     if caja is None:
-        error = 'No tenés una caja abierta. Pedile al administrador que abra tu caja.'
+        error = 'No tenés una caja abierta. Abrila contando los fondos que te envió el administrador (sección Fondos).'
     elif request.method == 'POST':
         confirmar = request.POST.get('accion') == 'confirmar'
         try:
@@ -336,7 +393,7 @@ def mostrador_view(request):
     return render(request, 'caja/mostrador.html', {
         'usuario': request.user,
         'caja': caja,
-        'alertas': services.alertas_de_stock(caja) if caja is not None else [],
+        'alertas': services.alertas_de_stock(caja) if caja is not None and caja.estado == 'ABIERTA' else [],
         'monedas': Moneda.objects.filter(estado=True, tasas__estado=True).distinct().order_by('codigo'),
         'datos': datos,
         'vista_previa': vista_previa,
@@ -409,6 +466,89 @@ def operacion_anular_view(request, pk):
             f'stock de tu caja quedó como antes.',
         )
     return redirect('mi_caja')
+
+
+@login_required
+def mis_fondos_view(request):
+    """Fondos del cajero: cuenta los envíos del administrador y confirma la recepción
+    (el primero abre la caja y empieza el turno), y solicita más efectivo por moneda.
+
+    El cajero cuenta los billetes sin ver cuántos le mandaron: el sistema compara lo que
+    cuenta con lo enviado y, si no coincide, deja constancia de la diferencia.
+    """
+    usuario, _ = _cajero_y_caja(request)
+    caja = fondos.caja_del_cajero(usuario)
+
+    error = None
+    if request.method == 'POST' and caja is not None:
+        accion = request.POST.get('accion')
+        try:
+            if accion == 'solicitar':
+                moneda = Moneda.objects.filter(
+                    pk=_entero(request.POST.get('moneda')), estado=True
+                ).first()
+                if moneda is None:
+                    raise DjangoValidationError('Elegí una moneda válida.')
+                fondos.solicitar_fondos(
+                    caja, usuario, moneda, request.POST.get('monto'), request.POST.get('nota', '')
+                )
+                messages.success(
+                    request, f'Pediste fondos en {moneda.codigo}. El administrador fue avisado.'
+                )
+            elif accion == 'cancelar':
+                solicitud = SolicitudFondos.objects.filter(
+                    pk=_entero(request.POST.get('solicitud')), caja=caja
+                ).first()
+                if solicitud is None:
+                    raise DjangoValidationError('No se encontró el pedido.')
+                fondos.cancelar_solicitud(solicitud, usuario)
+                messages.success(request, 'Pedido cancelado.')
+            elif accion == 'recibir':
+                envio = EnvioFondos.objects.filter(
+                    pk=_entero(request.POST.get('envio')), caja=caja
+                ).first()
+                if envio is None:
+                    raise DjangoValidationError('No se encontró el envío.')
+                estaba_cerrada = caja.estado != 'ABIERTA'
+                envio = fondos.recibir_envio(
+                    envio, usuario, _leer_cantidades(request.POST, 'contado_')
+                )
+                aviso = ' Tu caja está abierta: ya podés atender clientes.' if estaba_cerrada else ''
+                if envio.con_diferencia:
+                    messages.warning(
+                        request,
+                        f'Recepción registrada con diferencia: lo que contaste no coincide con '
+                        f'lo enviado. Se avisó al administrador y el stock quedó con lo que contaste.{aviso}',
+                    )
+                else:
+                    messages.success(
+                        request, f'Recepción confirmada: lo contado coincide con lo enviado.{aviso}'
+                    )
+            else:
+                raise DjangoValidationError('Acción desconocida.')
+        except DjangoValidationError as exc:
+            error = ' '.join(exc.messages)
+        else:
+            return redirect('mis_fondos')
+
+    context = {
+        'usuario': request.user,
+        'caja': caja,
+        'error': error,
+        'monedas': Moneda.objects.filter(estado=True).order_by('codigo'),
+        'pendientes': fondos.envios_pendientes(caja) if caja is not None else [],
+        'solicitudes': (
+            SolicitudFondos.objects.filter(caja=caja).select_related('moneda')[:10]
+            if caja is not None else []
+        ),
+        'recibidos': (
+            EnvioFondos.objects.filter(caja=caja, estado=EnvioFondos.RECIBIDO)
+            .prefetch_related('detalles__billete__moneda').order_by('-fecha_recepcion')[:5]
+            if caja is not None else []
+        ),
+        'alertas': services.alertas_de_stock(caja) if caja is not None and caja.estado == 'ABIERTA' else [],
+    }
+    return render(request, 'caja/mis_fondos.html', context)
 
 
 @login_required

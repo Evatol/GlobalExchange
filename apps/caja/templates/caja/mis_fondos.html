@@ -1,0 +1,144 @@
+{% extends 'usuarios/base_cajero.html' %}
+{% block titulo %}Fondos{% endblock %}
+
+{% block contenido %}
+<div class="mb-4">
+    <h1 class="h3 mb-1">Fondos</h1>
+    <p class="text-body-secondary mb-0">
+        {% if caja %}Caja #{{ caja.id }} · Sucursal {{ caja.sucursal.nombre }} ·
+            {% if caja.estado == 'ABIERTA' %}<span class="text-success">abierta</span>{% else %}<span class="text-body-secondary">cerrada</span>{% endif %}
+        {% else %}No tenés una caja asignada.{% endif %}
+    </p>
+</div>
+
+{% for m in messages %}
+    <div class="alert {% if m.tags == 'error' %}alert-danger{% elif m.tags == 'warning' %}alert-warning{% else %}alert-success{% endif %}">{{ m }}</div>
+{% endfor %}
+{% if error %}
+    <div class="alert alert-danger">{{ error }}</div>
+{% endif %}
+
+{% if not caja %}
+    <div class="alert alert-info">Pedile al administrador que te asigne una caja.</div>
+{% else %}
+
+{% include 'caja/_alertas_stock.html' with alertas=alertas %}
+
+<h2 class="titulo-seccion text-uppercase text-body-secondary fw-semibold mb-1">Fondos para contar</h2>
+<p class="small text-body-secondary mb-3">
+    {% if caja.estado == 'ABIERTA' %}Contá los billetes que te enviaron y confirmá para que entren a tu caja.
+    {% else %}Tu caja está vacía y cerrada. Contá los billetes que te envió el administrador: al confirmar, tu caja se abre y podés atender clientes.{% endif %}
+    No se muestra cuánto te mandaron: si lo que contás no coincide, queda registrada la diferencia.
+</p>
+{% for e in pendientes %}
+<div class="card bg-body-tertiary mb-3">
+    <div class="card-header bg-transparent d-flex justify-content-between">
+        <span class="fw-semibold">Envío #{{ e.id }}</span>
+        <span class="small text-body-secondary">{{ e.fecha_envio|date:"d/m/Y H:i" }}{% if e.nota %} · {{ e.nota }}{% endif %}</span>
+    </div>
+    <div class="card-body">
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="accion" value="recibir">
+            <input type="hidden" name="envio" value="{{ e.id }}">
+            <div class="table-responsive">
+                <table class="table align-middle mb-3">
+                    <thead><tr class="small text-uppercase text-body-secondary"><th>Moneda</th><th>Denominación</th><th style="width: 160px;">Contado</th></tr></thead>
+                    <tbody>
+                        {% for d in e.detalles.all %}
+                        <tr>
+                            <td class="fw-semibold">{{ d.billete.moneda.codigo }}</td>
+                            <td>{{ d.billete.denominacion|floatformat:"-2" }}</td>
+                            <td><input type="number" name="contado_{{ d.billete_id }}" class="form-control form-control-sm" min="0" step="1" placeholder="0" required></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <button type="submit" class="btn btn-primary">{% if caja.estado == 'ABIERTA' %}Confirmar recepción{% else %}Confirmar recepción y abrir mi caja{% endif %}</button>
+        </form>
+    </div>
+</div>
+{% empty %}
+<div class="alert alert-info mb-5">No tenés fondos pendientes de contar.{% if caja.estado != 'ABIERTA' %} Solicitá fondos al administrador para poder abrir tu caja.{% endif %}</div>
+{% endfor %}
+
+<h2 class="titulo-seccion text-uppercase text-body-secondary fw-semibold mb-3 mt-4">Solicitar más fondos</h2>
+<div class="card bg-body-tertiary mb-4">
+    <div class="card-body">
+        <form method="post" class="row g-3 align-items-end">
+            {% csrf_token %}
+            <input type="hidden" name="accion" value="solicitar">
+            <div class="col-md-3">
+                <label class="form-label small">Moneda</label>
+                <select name="moneda" class="form-select" required>
+                    {% for m in monedas %}<option value="{{ m.id }}">{{ m.codigo }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">Monto</label>
+                <input type="number" name="monto" class="form-control" min="0.01" step="0.01" required>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small">Nota (opcional)</label>
+                <input type="text" name="nota" class="form-control" maxlength="250">
+            </div>
+            <div class="col-md-2"><button type="submit" class="btn btn-primary w-100">Solicitar</button></div>
+        </form>
+    </div>
+</div>
+
+<div class="card bg-body-tertiary mb-5">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead><tr class="small text-uppercase text-body-secondary"><th class="ps-3">Fecha</th><th>Pedido</th><th>Estado</th><th></th></tr></thead>
+            <tbody>
+                {% for s in solicitudes %}
+                <tr>
+                    <td class="ps-3 text-nowrap text-body-secondary">{{ s.fecha_solicitud|date:"d/m/Y H:i" }}</td>
+                    <td class="fw-semibold">{{ s.monto|floatformat:"-2g" }} {{ s.moneda.codigo }}</td>
+                    <td>
+                        {% if s.estado == 'PENDIENTE' %}<span class="badge rounded-pill bg-warning-subtle text-warning-emphasis">esperando al administrador</span>
+                        {% elif s.estado == 'ATENDIDA' %}<span class="badge rounded-pill bg-success-subtle text-success-emphasis">atendido</span>
+                        {% else %}<span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis">cancelado</span>{% endif %}
+                    </td>
+                    <td class="text-end pe-3">
+                        {% if s.estado == 'PENDIENTE' %}
+                        <form method="post" class="d-inline">
+                            {% csrf_token %}
+                            <input type="hidden" name="accion" value="cancelar">
+                            <input type="hidden" name="solicitud" value="{{ s.id }}">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Cancelar</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" class="text-center text-body-secondary py-4">Todavía no pediste fondos.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<h2 class="titulo-seccion text-uppercase text-body-secondary fw-semibold mb-3">Últimas recepciones</h2>
+<div class="card bg-body-tertiary">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead><tr class="small text-uppercase text-body-secondary"><th class="ps-3">Recibido</th><th>Billetes (enviados / contados)</th><th class="pe-3">Resultado</th></tr></thead>
+            <tbody>
+                {% for e in recibidos %}
+                <tr>
+                    <td class="ps-3 text-nowrap text-body-secondary">{{ e.fecha_recepcion|date:"d/m/Y H:i" }}</td>
+                    <td>{% include 'caja/_detalle_envio.html' with envio=e contado=1 %}</td>
+                    <td class="pe-3">{% if e.con_diferencia %}<span class="badge rounded-pill bg-danger-subtle text-danger-emphasis">con diferencia</span>{% else %}<span class="badge rounded-pill bg-success-subtle text-success-emphasis">sin diferencia</span>{% endif %}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="3" class="text-center text-body-secondary py-4">Todavía no recibiste fondos.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

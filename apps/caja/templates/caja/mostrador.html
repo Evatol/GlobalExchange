@@ -14,7 +14,7 @@
             <div class="alert alert-danger py-2">{{ error }}</div>
         {% endif %}
 
-        {% include 'caja/_alertas_stock.html' %}
+        {% include 'caja/_alertas_stock.html' with enlace_fondos=1 %}
 
         {% if caja %}
         <div class="card bg-body-tertiary mb-4">

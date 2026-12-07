@@ -18,8 +18,10 @@ Los números de esta guía son los que salen con los datos de demostración
 - `cliente_demo` opera sobre **Comercial Uno** (categoría Mayorista: comisión
   0,5%, límite de 1.000.000 Gs por operación) y tiene cuatro medios de pago:
   Caja chica, Cuenta Itaú, Tigo Money y Visa Itaú.
-- `cajero_demo` atiende en **Casa Central**, con la **Caja #1 abierta** y 10
-  billetes de cada denominación: PYG 1.870.000, USD 1.860, EUR 8.850 y BRL 3.870.
+- `cajero_demo` atiende en **Casa Central**. Su **Caja #1 empieza cerrada y vacía**:
+  el administrador le deja un envío de 10 billetes de cada denominación (PYG
+  1.870.000, USD 1.860, EUR 8.850 y BRL 3.870) y el cajero lo cuenta en **Fondos**
+  para abrirla (ver `docs/caja_fondos.md`).
 - Límites de stock de billetes (RF107): USD 1.850 – 3.000, EUR 500 – 20.000 y
   PYG 500.000 – 5.000.000. El mínimo de USD está justo debajo del stock inicial.
 
@@ -244,8 +246,9 @@ billetes por moneda).
    Caja muestra **Tu último cierre** con el balance y la diferencia (−100).
 7. **Administrador:** Cajas → **Balance** de la Caja #1: balance de la última
    sesión, últimos movimientos e **historial de cierres**. Para volver a
-   abrirla: **Abrir** con una carga inicial (por ejemplo 2 billetes de 5 USD) →
-   *al abrir* USD **1.947** (el stock se conserva) y *carga inicial* **10**.
+   abrirla: **Enviar fondos** (por ejemplo 2 billetes de 5 USD); el cajero los
+   cuenta en **Fondos** → *al abrir* USD **1.947** (el stock se conserva) y
+   *carga inicial* **10**.
 
 8. **Límites de stock (RF107):** como administrador, **Límites de Stock** →
    se ven los límites cargados. Probá un valor inválido (USD mínimo **600** y
@@ -415,8 +418,8 @@ otra.
 | El login no pide credenciales | estás en una ventana con una sesión vieja: usá la privada |
 | Los números no coinciden | USD quedó distinto de 7300 / 7400: corregilo en CRUD Cotizaciones; o `--limpio` |
 | El aviso de cotización no aparece | el cliente no marcó USD como favorita, o la variación no superó el 1% |
-| Atender cliente dice "No hay billetes suficientes" | la caja gastó billetes de esa denominación: que el administrador la reabra con otra carga |
-| "No tenés una caja abierta" | la caja quedó cerrada: Cajas → **Abrir** (como administrador) |
+| Atender cliente dice "No hay billetes suficientes" | la caja gastó billetes de esa denominación: que el cajero pida fondos (**Fondos → Solicitar**) y el administrador los envíe |
+| "No tenés una caja abierta" | la caja quedó cerrada: el administrador envía fondos (Cajas → **Enviar fondos**) y el cajero los cuenta en **Fondos** |
 | La pasarela simulada da 404 | `PASARELA_SIMULADA_ACTIVA` está apagada en ese ambiente |
 | "Las compras con transferencia, billetera o tarjeta se pagan con Stripe" | es lo esperado con Stripe activo: usá **Pagar con Stripe** (o Caja chica, que es efectivo) |
 | "No se pudo conectar con Stripe" | sin internet, o Stripe caído: la operación sigue pendiente y se puede reintentar; o `PASARELA_PROVEEDOR=simulada` en el `.env` |

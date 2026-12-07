@@ -110,6 +110,14 @@ caja.serializers_billetes module
    :show-inheritance:
    :undoc-members:
 
+caja.fondos module
+------------------
+
+.. automodule:: apps.caja.fondos
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 caja.services module
 --------------------
 

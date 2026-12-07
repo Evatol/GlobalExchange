@@ -1,0 +1,17 @@
+{% comment %}
+Billetes de un envío de fondos, en una línea por denominación. Espera ``envio``.
+Con ``contado=1`` muestra también lo que contó el cajero y marca la diferencia.
+{% endcomment %}
+{% for d in envio.detalles.all %}
+<div class="small text-nowrap">
+    <span class="fw-semibold">{{ d.billete.moneda.codigo }}</span>
+    {{ d.cantidad_enviada }} × {{ d.billete.denominacion|floatformat:"-2g" }}
+    {% if contado and d.cantidad_contada is not None %}
+        {% if d.diferencia %}
+            <span class="badge rounded-pill bg-danger-subtle text-danger-emphasis">contó {{ d.cantidad_contada }} ({{ d.diferencia|stringformat:"+d" }})</span>
+        {% else %}
+            <i class="bi bi-check2 text-success"></i>
+        {% endif %}
+    {% endif %}
+</div>
+{% endfor %}

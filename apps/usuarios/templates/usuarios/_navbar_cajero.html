@@ -13,6 +13,7 @@ Marca el enlace de la página actual con ``nav_item`` (context processor ``naveg
         <div class="collapse navbar-collapse" id="menuCajero">
             <ul class="navbar-nav me-auto">
                 <li class="nav-item"><a class="nav-link {% if nav_item == 'mi_caja' %}active{% endif %}" {% if nav_item == 'mi_caja' %}aria-current="page"{% endif %} href="{% url 'mi_caja' %}">Mi Caja</a></li>
+                <li class="nav-item"><a class="nav-link {% if nav_item == 'mis_fondos' %}active{% endif %}" {% if nav_item == 'mis_fondos' %}aria-current="page"{% endif %} href="{% url 'mis_fondos' %}">Fondos</a></li>
                 <li class="nav-item"><a class="nav-link {% if nav_item == 'mostrador' %}active{% endif %}" {% if nav_item == 'mostrador' %}aria-current="page"{% endif %} href="{% url 'mostrador' %}">Atender cliente</a></li>
             </ul>
             <div class="d-flex align-items-center gap-2 py-2 py-lg-0">

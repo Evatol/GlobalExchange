@@ -447,3 +447,138 @@ class LimiteStock(models.Model):
 
     def __str__(self):
         return f'{self.moneda.codigo}: mínimo {self.minimo} / máximo {self.maximo}'
+
+class SolicitudFondos(models.Model):
+    """Pedido del cajero al administrador de más efectivo de una moneda.
+
+    El cajero pide un monto por moneda (por ejemplo "USD 500"); el administrador
+    decide con qué billetes lo cubre al enviarlo (``EnvioFondos``). Un pedido
+    ``PENDIENTE`` pasa a ``ATENDIDA`` cuando el administrador envía los fondos, o
+    a ``CANCELADA`` si el cajero lo retira.
+    """
+
+    PENDIENTE = 'PENDIENTE'
+    ATENDIDA = 'ATENDIDA'
+    CANCELADA = 'CANCELADA'
+    ESTADOS = [
+        (PENDIENTE, 'Pendiente'),
+        (ATENDIDA, 'Atendida'),
+        (CANCELADA, 'Cancelada'),
+    ]
+
+    id = models.AutoField(primary_key=True)
+    caja = models.ForeignKey(Caja, on_delete=models.CASCADE, related_name='solicitudes_fondos')
+    moneda = models.ForeignKey(Moneda, on_delete=models.PROTECT, related_name='solicitudes_fondos')
+    monto = models.DecimalField(max_digits=15, decimal_places=2)
+    solicitado_por = models.ForeignKey(
+        Usuario, on_delete=models.PROTECT, related_name='solicitudes_fondos'
+    )
+    nota = models.CharField(max_length=250, blank=True)
+    estado = models.CharField(max_length=20, choices=ESTADOS, default=PENDIENTE)
+    fecha_solicitud = models.DateTimeField(auto_now_add=True)
+    fecha_resolucion = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-fecha_solicitud', '-id']
+        verbose_name = 'solicitud de fondos'
+        verbose_name_plural = 'solicitudes de fondos'
+
+    def __str__(self):
+        return f'Solicitud #{self.id}: {self.monto} {self.moneda.codigo}'
+
+
+class EnvioFondos(models.Model):
+    """Efectivo que el administrador envía a la caja de un cajero.
+
+    La caja no recibe billetes por otro camino que no sea este: el envío queda
+    ``ENVIADO`` (el dinero está en camino y todavía **no** cuenta como stock) hasta
+    que el cajero cuenta los billetes y confirma la recepción (``RECIBIDO``). En
+    ese momento el stock de la caja sube con lo que el cajero **contó**; si no
+    coincide con lo enviado, la diferencia queda registrada en el detalle.
+    """
+
+    ENVIADO = 'ENVIADO'
+    RECIBIDO = 'RECIBIDO'
+    CANCELADO = 'CANCELADO'
+    ESTADOS = [
+        (ENVIADO, 'Enviado'),
+        (RECIBIDO, 'Recibido'),
+        (CANCELADO, 'Cancelado'),
+    ]
+
+    id = models.AutoField(primary_key=True)
+    caja = models.ForeignKey(Caja, on_delete=models.CASCADE, related_name='envios_fondos')
+    solicitud = models.ForeignKey(
+        SolicitudFondos, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='envios',
+    )
+    enviado_por = models.ForeignKey(
+        Usuario, on_delete=models.PROTECT, related_name='envios_fondos_enviados'
+    )
+    fecha_envio = models.DateTimeField(auto_now_add=True)
+    nota = models.CharField(max_length=250, blank=True)
+    estado = models.CharField(max_length=20, choices=ESTADOS, default=ENVIADO)
+    recibido_por = models.ForeignKey(
+        Usuario, on_delete=models.PROTECT, null=True, blank=True,
+        related_name='envios_fondos_recibidos',
+    )
+    fecha_recepcion = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-fecha_envio', '-id']
+        verbose_name = 'envío de fondos'
+        verbose_name_plural = 'envíos de fondos'
+
+    @property
+    def con_diferencia(self):
+        """``True`` si el cajero contó algo distinto de lo que se envió."""
+        return self.estado == self.RECIBIDO and any(d.diferencia for d in self.detalles.all())
+
+    def totales(self, campo='cantidad_enviada'):
+        """``{código de moneda: importe}`` del envío según ``cantidad_enviada`` o
+        ``cantidad_contada`` (esta última, solo si ya se contó)."""
+        totales = {}
+        for d in self.detalles.all():
+            cantidad = getattr(d, campo)
+            if cantidad is None:
+                continue
+            codigo = d.billete.moneda.codigo
+            totales[codigo] = totales.get(codigo, Decimal('0')) + d.billete.denominacion * cantidad
+        return totales
+
+    @property
+    def total_enviado(self):
+        return self.totales('cantidad_enviada')
+
+    @property
+    def total_contado(self):
+        return self.totales('cantidad_contada')
+
+    def __str__(self):
+        return f'Envío de fondos #{self.id} a la caja #{self.caja_id}'
+
+
+class DetalleEnvioFondos(models.Model):
+    """Billetes de un envío, por denominación: lo que se mandó y lo que el cajero contó."""
+
+    id = models.AutoField(primary_key=True)
+    envio = models.ForeignKey(EnvioFondos, on_delete=models.CASCADE, related_name='detalles')
+    billete = models.ForeignKey(Billete, on_delete=models.PROTECT, related_name='detalles_envio')
+    cantidad_enviada = models.PositiveIntegerField()
+    cantidad_contada = models.PositiveIntegerField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['envio', 'billete'], name='un_detalle_por_billete_y_envio'),
+        ]
+        ordering = ['billete__moneda__codigo', '-billete__denominacion']
+
+    @property
+    def diferencia(self):
+        """Contado menos enviado (0 mientras no se cuente)."""
+        if self.cantidad_contada is None:
+            return 0
+        return self.cantidad_contada - self.cantidad_enviada
+
+    def __str__(self):
+        return f'{self.cantidad_enviada} × {self.billete}'
