@@ -1,0 +1,84 @@
+{% extends 'usuarios/base_portal.html' %}
+{% load reportes_formato %}
+{% block titulo %}Reporte de ganancias{% endblock %}
+
+{% block contenido %}
+<div class="mb-4">
+    <h1 class="h3 mb-1">Reporte de ganancias</h1>
+    <p class="text-body-secondary mb-0">La ganancia de la casa es la comisión cobrada en cada operación. Solo cuentan las operaciones <strong>exitosas</strong>: las canceladas, fallidas, pendientes y anuladas no suman. Importes en guaraníes.</p>
+</div>
+
+<div class="card bg-body-tertiary mb-4">
+    <div class="card-body">
+        {% url 'reporte_ganancias' as url_limpiar %}
+        {% include 'reportes/_filtros.html' with url_limpiar=url_limpiar %}
+    </div>
+</div>
+
+{% for e in errores %}<div class="alert alert-danger py-2">{{ e }}</div>{% endfor %}
+
+{% if not errores %}
+<div class="row g-3 mb-4">
+    <div class="col-md-4"><div class="card bg-body-tertiary h-100"><div class="card-body">
+        <div class="small text-body-secondary">Ganancia por comisión (Gs)</div>
+        <div class="fs-3 fw-bold text-success">{{ datos.total.comision|numero }}</div>
+        <div class="small text-body-secondary">{{ filtros_texto }}</div>
+    </div></div></div>
+    <div class="col-6 col-md-4"><div class="card bg-body-tertiary h-100"><div class="card-body">
+        <div class="small text-body-secondary">Operaciones exitosas</div>
+        <div class="fs-3 fw-semibold">{{ datos.total.operaciones }}</div>
+    </div></div></div>
+    <div class="col-6 col-md-4"><div class="card bg-body-tertiary h-100"><div class="card-body">
+        <div class="small text-body-secondary">Monto operado (Gs)</div>
+        <div class="fs-3 fw-semibold">{{ datos.total.monto|numero }}</div>
+    </div></div></div>
+</div>
+
+<div class="d-flex flex-wrap justify-content-end mb-3">{% include 'reportes/_descargas.html' %}</div>
+
+<h2 class="titulo-seccion text-uppercase text-body-secondary fw-semibold mb-2">Ganancias por período</h2>
+<div class="card bg-body-tertiary mb-4"><div class="table-responsive"><table class="table table-hover align-middle mb-0">
+    <thead><tr class="small text-uppercase text-body-secondary"><th class="ps-3">Período</th><th class="text-end">Operaciones</th><th class="text-end">Monto operado (Gs)</th><th class="text-end pe-3">Ganancia (Gs)</th></tr></thead>
+    <tbody>
+        {% for f in periodos %}<tr><td class="ps-3">{{ f.etiqueta }}</td><td class="text-end">{{ f.operaciones }}</td><td class="text-end">{{ f.monto|numero }}</td><td class="text-end pe-3 fw-semibold">{{ f.comision|numero }}</td></tr>
+        {% empty %}<tr><td colspan="4" class="text-center text-body-secondary py-4">No hay operaciones exitosas para los filtros aplicados.</td></tr>{% endfor %}
+    </tbody>
+    {% if periodos %}<tfoot><tr class="fw-bold"><td class="ps-3">Total</td><td class="text-end">{{ datos.total.operaciones }}</td><td class="text-end">{{ datos.total.monto|numero }}</td><td class="text-end pe-3">{{ datos.total.comision|numero }}</td></tr></tfoot>{% endif %}
+</table></div></div>
+
+<h2 class="titulo-seccion text-uppercase text-body-secondary fw-semibold mb-2">Ganancias por cliente</h2>
+<p class="small text-body-secondary mb-2">Qué clientes generan la ganancia de la casa. La comisión que paga cada uno depende de su preferencia de tipo de cambio (mayorista 0,5 %, preferencial 1 %, estándar 1,5 %).</p>
+<div class="card bg-body-tertiary mb-4"><div class="table-responsive"><table class="table table-hover align-middle mb-0">
+    <thead><tr class="small text-uppercase text-body-secondary"><th class="ps-3">Cliente</th><th>Categoría</th><th class="text-end">Operaciones</th><th class="text-end">Monto operado (Gs)</th><th class="text-end">Ganancia (Gs)</th><th class="text-end pe-3">% del total</th></tr></thead>
+    <tbody>
+        {% for f in datos.por_cliente %}<tr><td class="ps-3 fw-semibold">{{ f.cliente }}</td><td class="small text-body-secondary">{{ f.categoria }}</td><td class="text-end">{{ f.operaciones }}</td><td class="text-end">{{ f.monto|numero }}</td><td class="text-end fw-semibold">{{ f.comision|numero }}</td><td class="text-end pe-3">{{ f.porcentaje|pct }}</td></tr>
+        {% empty %}<tr><td colspan="6" class="text-center text-body-secondary py-4">No hay operaciones exitosas para los filtros aplicados.</td></tr>{% endfor %}
+    </tbody>
+    {% if datos.por_cliente %}<tfoot><tr class="fw-bold"><td class="ps-3" colspan="2">Total</td><td class="text-end">{{ datos.total.operaciones }}</td><td class="text-end">{{ datos.total.monto|numero }}</td><td class="text-end">{{ datos.total.comision|numero }}</td><td class="text-end pe-3">100,0 %</td></tr></tfoot>{% endif %}
+</table></div></div>
+
+<div class="row g-4 mb-5">
+    <div class="col-lg-4">
+        <h2 class="titulo-seccion text-uppercase text-body-secondary fw-semibold mb-2">Por moneda</h2>
+        <div class="card bg-body-tertiary"><div class="table-responsive"><table class="table table-sm align-middle mb-0">
+            <thead><tr class="small text-uppercase text-body-secondary"><th class="ps-3">Moneda</th><th class="text-end">Oper.</th><th class="text-end pe-3">Ganancia (Gs)</th></tr></thead>
+            <tbody>{% for f in datos.por_moneda %}<tr><td class="ps-3 fw-semibold">{{ f.moneda }}</td><td class="text-end">{{ f.operaciones }}</td><td class="text-end pe-3">{{ f.comision|numero }}</td></tr>{% empty %}<tr><td colspan="3" class="text-center text-body-secondary py-3">Sin datos.</td></tr>{% endfor %}</tbody>
+        </table></div></div>
+    </div>
+    <div class="col-lg-4">
+        <h2 class="titulo-seccion text-uppercase text-body-secondary fw-semibold mb-2">Por tipo</h2>
+        <div class="card bg-body-tertiary"><div class="table-responsive"><table class="table table-sm align-middle mb-0">
+            <thead><tr class="small text-uppercase text-body-secondary"><th class="ps-3">Tipo</th><th class="text-end">Oper.</th><th class="text-end pe-3">Ganancia (Gs)</th></tr></thead>
+            <tbody>{% for f in datos.por_tipo %}<tr><td class="ps-3">{{ f.etiqueta }}</td><td class="text-end">{{ f.operaciones }}</td><td class="text-end pe-3">{{ f.comision|numero }}</td></tr>{% empty %}<tr><td colspan="3" class="text-center text-body-secondary py-3">Sin datos.</td></tr>{% endfor %}</tbody>
+        </table></div></div>
+    </div>
+    <div class="col-lg-4">
+        <h2 class="titulo-seccion text-uppercase text-body-secondary fw-semibold mb-2">Por modalidad</h2>
+        <div class="card bg-body-tertiary"><div class="table-responsive"><table class="table table-sm align-middle mb-0">
+            <thead><tr class="small text-uppercase text-body-secondary"><th class="ps-3">Modalidad</th><th class="text-end">Oper.</th><th class="text-end pe-3">Ganancia (Gs)</th></tr></thead>
+            <tbody>{% for f in datos.por_modalidad %}<tr><td class="ps-3">{{ f.etiqueta }}</td><td class="text-end">{{ f.operaciones }}</td><td class="text-end pe-3">{{ f.comision|numero }}</td></tr>{% empty %}<tr><td colspan="3" class="text-center text-body-secondary py-3">Sin datos.</td></tr>{% endfor %}</tbody>
+        </table></div></div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -28,6 +28,22 @@ reportes.apps module
    :show-inheritance:
    :undoc-members:
 
+reportes.exportadores module
+----------------------------
+
+.. automodule:: apps.reportes.exportadores
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
+reportes.services module
+------------------------
+
+.. automodule:: apps.reportes.services
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 reportes.models module
 ----------------------
 

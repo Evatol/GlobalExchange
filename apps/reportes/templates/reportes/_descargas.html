@@ -1,0 +1,6 @@
+<div class="d-flex flex-wrap gap-2 align-items-center">
+    <span class="small text-body-secondary me-1">Descargar:</span>
+    <a class="btn btn-outline-success btn-sm" href="?{% if query_filtros %}{{ query_filtros }}&{% endif %}formato=pdf"><i class="bi bi-file-earmark-pdf me-1"></i>PDF</a>
+    <a class="btn btn-outline-success btn-sm" href="?{% if query_filtros %}{{ query_filtros }}&{% endif %}formato=excel"><i class="bi bi-file-earmark-excel me-1"></i>Excel</a>
+    <a class="btn btn-outline-success btn-sm" href="?{% if query_filtros %}{{ query_filtros }}&{% endif %}formato=csv"><i class="bi bi-filetype-csv me-1"></i>CSV</a>
+</div>
